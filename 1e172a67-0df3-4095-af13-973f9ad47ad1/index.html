@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Blackjack Roguelike</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>Blackjack <span>Roguelike</span></h1>
+  <p class="sub">Beat the dealer. Modify your deck. Don't go broke.</p>
+</header>
+
+<div id="table">
+  <div class="felt-text">BLACKJACK</div>
+
+  <div class="label">Dealer <span id="dealerValue"></span></div>
+  <div class="row" id="dealerHand"></div>
+  <p class="math" id="dealerMath"></p>
+  <p class="peek" id="dealerPeek"></p>
+
+  <div class="label">You <span id="playerValue"></span></div>
+  <div class="row" id="playerHand"></div>
+  <p class="math" id="playerMath"></p>
+  <p class="peek" id="playerPeek"></p>
+
+  <p id="message"></p>
+
+  <div class="hud">
+    <div class="stat"><b id="balance">$0</b><span>Balance</span></div>
+    <div class="stat"><b id="round">1</b><span>Round</span></div>
+    <div class="stat"><b id="minBet">$0</b><span>Min Bet</span></div>
+    <div class="stat"><b id="record">0W · 0L · 0P</b><span>Record</span></div>
+  </div>
+
+  <div class="betting">
+    <button id="dealBtn" class="action">Deal</button>
+  </div>
+  <p class="pot" id="pot"></p>
+
+  <div class="controls">
+    <button id="hitBtn" class="action secondary">Hit</button>
+    <button id="standBtn" class="action secondary">Stand</button>
+    <button id="doubleBtn" class="action">Double Down</button>
+  </div>
+</div>
+
+<section>
+  <h2>Your Deck</h2>
+  <div class="panel">
+    <p>Gold cards are modified. The dealer uses a separate generic deck.</p>
+    <div class="deck-list" id="deckList"></div>
+  </div>
+</section>
+
+<section>
+  <h2>Upgrades</h2>
+  <div class="panel">
+    <div id="upgrades"></div>
+  </div>
+</section>
+
+<section>
+  <h2>Log</h2>
+  <ul id="log"></ul>
+</section>
+
+<div class="overlay" id="draftOverlay" hidden>
+  <div class="modal">
+    <h2>Win! Modify a Card</h2>
+    <p class="stats-line">Pick one card to modify — required. The upgrade is optional and doesn't close this screen. Rerolls cost money.</p>
+    <div class="draft-grid" id="draftGrid"></div>
+    <button id="rerollBtn" class="action secondary">Reroll</button>
+  </div>
+</div>
+
+<div class="overlay" id="gameOverOverlay" hidden>
+  <div class="modal">
+    <h2>Game Over</h2>
+    <p class="stats-line" id="finalStats"></p>
+    <button id="restartBtn" class="action">Play Again</button>
+  </div>
+</div>
+
+<div class="rules">
+  <p>Win a hand to modify one of your unmodified cards. The dealer draws from a separate generic deck. The minimum bet rises every round — if your balance falls below it, you die. Upgrades appear only on the draft screen and stack when re-bought.</p>
+</div>
+
+<script src="data.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
