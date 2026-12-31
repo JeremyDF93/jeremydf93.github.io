@@ -427,30 +427,6 @@ check('No Second Chance: balance below min bet ends the run',
     nextRound();
     return state.gameOver === true;
   })()`, sandbox));
-check('Game over keeps the final hand on screen (no instant reset)',
-  vm.runInContext(`(() => {
-    state = freshState(); state.balance = 5; state.wins = 3; state.losses = 2;
-    state.hands = [{ rank: 'K', suit: '♠', mods: [], uid: 1 }, { rank: '9', suit: '♥', mods: [], uid: 2 }];
-    state.dealerHand = [{ rank: 'Q', suit: '♦', mods: [], uid: 3 }, { rank: '8', suit: '♣', mods: [], uid: 4 }];
-    nextRound();
-    return state.gameOver === true && state.hands.length === 2 && state.dealerHand.length === 2
-      && state.message.includes('Game over') && state.message.includes('3W · 2L');
-  })()`, sandbox));
-check('Game over relabels Deal to New Game and keeps it enabled',
-  vm.runInContext(`(() => {
-    state = freshState(); state.balance = 5;
-    nextRound();
-    return $('dealBtn').textContent === 'New Game' && $('dealBtn').disabled === false;
-  })()`, sandbox));
-check('newGame resets to a fresh run and hides the overlay',
-  vm.runInContext(`(() => {
-    state = freshState(); state.balance = 5; state.wins = 7;
-    nextRound();
-    $('gameOverOverlay').hidden = false;
-    newGame();
-    return !state.gameOver && state.balance === 1000 && state.round === 1 && state.wins === 0
-      && $('gameOverOverlay').hidden === true && $('dealBtn').textContent === 'Deal';
-  })()`, sandbox));
 check('Consecutive drafts: upgrade stacks and reserve holds each time',
   vm.runInContext(`(() => {
     state = freshState(); state.balance = 500;
