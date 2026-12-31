@@ -3,7 +3,7 @@ let uidCounter = 0;
 
 function freshState() {
   return {
-    balance: 1000, round: 1, minBet: 10, minGrowth: 1.10,
+    balance: 1000, round: 1, minBet: 10, minGrowth: 1.07,
     wins: 0, losses: 0, pushes: 0,
     deck: standardDeck(), shoe: [], dealerShoe: [], played: new Set(),
     hands: [], dealerHand: [], bet: 0, inHand: false, canDouble: false, doubled: false,
@@ -711,7 +711,7 @@ function nextMinBet() {
 // Draft spending must never drop the balance below the next round's min
 // bet — the player has to be able to bet again after the draft closes.
 function canAfford(cost) {
-  return state.balance - cost >= nextMinBet() * 2;
+  return state.balance - cost >= nextMinBet() * 3;
 }
 
 function nextRound() {
@@ -856,7 +856,7 @@ function openDraft() {
 function renderDraft() {
   const next = nextMinBet();
   $('draftBalance').textContent =
-    `Balance: $${state.balance} · Next round min bet: $${next} · Spendable: $${Math.max(0, state.balance - next * 2)}`;
+    `Balance: $${state.balance} · Next round min bet: $${next} · Spendable: $${Math.max(0, state.balance - next * 3)}`;
   const odds = draftOdds();
   const pctLine = `Roll odds: Common ${odds.pct.common.toFixed(1)}% · Rare ${odds.pct.rare.toFixed(1)}% · Epic ${odds.pct.epic.toFixed(1)}% · Legendary ${odds.pct.legendary.toFixed(1)}%`;
   $('draftOdds').textContent = odds.modifiers.length

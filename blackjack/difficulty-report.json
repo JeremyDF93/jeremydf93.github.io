@@ -1,0 +1,1024 @@
+{
+  "runsPerCombo": 100,
+  "roundCap": 200,
+  "seedBase": 1000,
+  "configs": [
+    {
+      "name": "current (1.07, $1000, pot x1.0)",
+      "growth": 1.07,
+      "startBalance": 1000,
+      "potScale": 1,
+      "policies": {
+        "random": {
+          "medianRounds": 27,
+          "meanRounds": 46,
+          "survival": {
+            "10": 99,
+            "25": 60,
+            "50": 15,
+            "100": 10,
+            "200": 10
+          },
+          "winPct": "51.6",
+          "medianFinalBalance": 48,
+          "draftsPerRun": 23.36,
+          "modsPerRun": 16.15,
+          "buysPerRun": 8.49,
+          "pickTiers": {
+            "common": 943,
+            "epic": 199,
+            "rare": 450,
+            "legendary": 23
+          }
+        },
+        "card-smart": {
+          "medianRounds": 30,
+          "meanRounds": 53,
+          "survival": {
+            "10": 100,
+            "25": 66,
+            "50": 22,
+            "100": 13,
+            "200": 13
+          },
+          "winPct": "54.3",
+          "medianFinalBalance": 63,
+          "draftsPerRun": 28.35,
+          "modsPerRun": 18.35,
+          "buysPerRun": 10.04,
+          "pickTiers": {
+            "rare": 771,
+            "epic": 666,
+            "common": 321,
+            "legendary": 77
+          }
+        },
+        "smart-buyer": {
+          "medianRounds": 30,
+          "meanRounds": 53,
+          "survival": {
+            "10": 100,
+            "25": 66,
+            "50": 22,
+            "100": 13,
+            "200": 13
+          },
+          "winPct": "54.3",
+          "medianFinalBalance": 63,
+          "draftsPerRun": 28.35,
+          "modsPerRun": 18.35,
+          "buysPerRun": 10.04,
+          "pickTiers": {
+            "rare": 771,
+            "epic": 666,
+            "common": 321,
+            "legendary": 77
+          }
+        },
+        "saver": {
+          "medianRounds": 69,
+          "meanRounds": 88,
+          "survival": {
+            "10": 100,
+            "25": 100,
+            "50": 86,
+            "100": 25,
+            "200": 10
+          },
+          "winPct": "49.6",
+          "medianFinalBalance": 904,
+          "draftsPerRun": 43.05,
+          "modsPerRun": 34,
+          "buysPerRun": 0,
+          "pickTiers": {
+            "rare": 1429,
+            "epic": 1000,
+            "common": 861,
+            "legendary": 110
+          }
+        },
+        "no-draft": {
+          "medianRounds": 53,
+          "meanRounds": 57,
+          "survival": {
+            "10": 100,
+            "25": 100,
+            "50": 62,
+            "100": 1,
+            "200": 0
+          },
+          "winPct": "43.2",
+          "medianFinalBalance": 349,
+          "draftsPerRun": 24.17,
+          "modsPerRun": 0,
+          "buysPerRun": 0,
+          "pickTiers": {}
+        }
+      }
+    },
+    {
+      "name": "growth 1.05",
+      "growth": 1.05,
+      "startBalance": 1000,
+      "potScale": 1,
+      "policies": {
+        "random": {
+          "medianRounds": 31,
+          "meanRounds": 53,
+          "survival": {
+            "10": 99,
+            "25": 70,
+            "50": 25,
+            "100": 12,
+            "200": 12
+          },
+          "winPct": "51.8",
+          "medianFinalBalance": 45,
+          "draftsPerRun": 27.07,
+          "modsPerRun": 18.63,
+          "buysPerRun": 9.49,
+          "pickTiers": {
+            "common": 1087,
+            "epic": 240,
+            "rare": 510,
+            "legendary": 26
+          }
+        },
+        "card-smart": {
+          "medianRounds": 38,
+          "meanRounds": 62,
+          "survival": {
+            "10": 100,
+            "25": 74,
+            "50": 32,
+            "100": 17,
+            "200": 17
+          },
+          "winPct": "55.6",
+          "medianFinalBalance": 66,
+          "draftsPerRun": 34.14,
+          "modsPerRun": 21,
+          "buysPerRun": 11.94,
+          "pickTiers": {
+            "rare": 846,
+            "epic": 781,
+            "common": 380,
+            "legendary": 93
+          }
+        },
+        "smart-buyer": {
+          "medianRounds": 38,
+          "meanRounds": 62,
+          "survival": {
+            "10": 100,
+            "25": 74,
+            "50": 32,
+            "100": 17,
+            "200": 17
+          },
+          "winPct": "55.6",
+          "medianFinalBalance": 66,
+          "draftsPerRun": 34.14,
+          "modsPerRun": 21,
+          "buysPerRun": 11.94,
+          "pickTiers": {
+            "rare": 846,
+            "epic": 781,
+            "common": 380,
+            "legendary": 93
+          }
+        },
+        "saver": {
+          "medianRounds": 141,
+          "meanRounds": 140,
+          "survival": {
+            "10": 100,
+            "25": 100,
+            "50": 97,
+            "100": 65,
+            "200": 38
+          },
+          "winPct": "51.6",
+          "medianFinalBalance": 6354,
+          "draftsPerRun": 71.87,
+          "modsPerRun": 45.02,
+          "buysPerRun": 0,
+          "pickTiers": {
+            "rare": 1890,
+            "epic": 1315,
+            "common": 1145,
+            "legendary": 152
+          }
+        },
+        "no-draft": {
+          "medianRounds": 68,
+          "meanRounds": 75,
+          "survival": {
+            "10": 100,
+            "25": 100,
+            "50": 95,
+            "100": 13,
+            "200": 0
+          },
+          "winPct": "43.1",
+          "medianFinalBalance": 271,
+          "draftsPerRun": 32.11,
+          "modsPerRun": 0,
+          "buysPerRun": 0,
+          "pickTiers": {}
+        }
+      }
+    },
+    {
+      "name": "growth 1.08",
+      "growth": 1.08,
+      "startBalance": 1000,
+      "potScale": 1,
+      "policies": {
+        "random": {
+          "medianRounds": 27,
+          "meanRounds": 51,
+          "survival": {
+            "10": 99,
+            "25": 56,
+            "50": 19,
+            "100": 14,
+            "200": 14
+          },
+          "winPct": "53.3",
+          "medianFinalBalance": 50,
+          "draftsPerRun": 26.75,
+          "modsPerRun": 16.59,
+          "buysPerRun": 9.93,
+          "pickTiers": {
+            "common": 932,
+            "epic": 221,
+            "rare": 479,
+            "legendary": 27
+          }
+        },
+        "card-smart": {
+          "medianRounds": 30,
+          "meanRounds": 57,
+          "survival": {
+            "10": 100,
+            "25": 64,
+            "50": 20,
+            "100": 17,
+            "200": 17
+          },
+          "winPct": "57.5",
+          "medianFinalBalance": 68,
+          "draftsPerRun": 32.37,
+          "modsPerRun": 18.64,
+          "buysPerRun": 11.52,
+          "pickTiers": {
+            "rare": 746,
+            "epic": 710,
+            "common": 326,
+            "legendary": 82
+          }
+        },
+        "smart-buyer": {
+          "medianRounds": 30,
+          "meanRounds": 57,
+          "survival": {
+            "10": 100,
+            "25": 64,
+            "50": 20,
+            "100": 17,
+            "200": 17
+          },
+          "winPct": "57.5",
+          "medianFinalBalance": 68,
+          "draftsPerRun": 32.37,
+          "modsPerRun": 18.64,
+          "buysPerRun": 11.52,
+          "pickTiers": {
+            "rare": 746,
+            "epic": 710,
+            "common": 326,
+            "legendary": 82
+          }
+        },
+        "saver": {
+          "medianRounds": 60,
+          "meanRounds": 74,
+          "survival": {
+            "10": 100,
+            "25": 100,
+            "50": 71,
+            "100": 18,
+            "200": 5
+          },
+          "winPct": "48.9",
+          "medianFinalBalance": 646,
+          "draftsPerRun": 35.77,
+          "modsPerRun": 29.93,
+          "buysPerRun": 0,
+          "pickTiers": {
+            "rare": 1256,
+            "epic": 869,
+            "common": 769,
+            "legendary": 99
+          }
+        },
+        "no-draft": {
+          "medianRounds": 48,
+          "meanRounds": 51,
+          "survival": {
+            "10": 100,
+            "25": 100,
+            "50": 42,
+            "100": 0,
+            "200": 0
+          },
+          "winPct": "43.0",
+          "medianFinalBalance": 292,
+          "draftsPerRun": 21.42,
+          "modsPerRun": 0,
+          "buysPerRun": 0,
+          "pickTiers": {}
+        }
+      }
+    },
+    {
+      "name": "growth 1.10",
+      "growth": 1.1,
+      "startBalance": 1000,
+      "potScale": 1,
+      "policies": {
+        "random": {
+          "medianRounds": 25,
+          "meanRounds": 42,
+          "survival": {
+            "10": 99,
+            "25": 50,
+            "50": 16,
+            "100": 9,
+            "200": 8
+          },
+          "winPct": "51.3",
+          "medianFinalBalance": 63,
+          "draftsPerRun": 20.97,
+          "modsPerRun": 14.77,
+          "buysPerRun": 7.58,
+          "pickTiers": {
+            "common": 841,
+            "epic": 188,
+            "rare": 422,
+            "legendary": 26
+          }
+        },
+        "card-smart": {
+          "medianRounds": 27,
+          "meanRounds": 48,
+          "survival": {
+            "10": 99,
+            "25": 56,
+            "50": 16,
+            "100": 12,
+            "200": 12
+          },
+          "winPct": "55.7",
+          "medianFinalBalance": 67,
+          "draftsPerRun": 26.12,
+          "modsPerRun": 16.55,
+          "buysPerRun": 9.24,
+          "pickTiers": {
+            "rare": 684,
+            "epic": 599,
+            "common": 300,
+            "legendary": 72
+          }
+        },
+        "smart-buyer": {
+          "medianRounds": 27,
+          "meanRounds": 48,
+          "survival": {
+            "10": 99,
+            "25": 56,
+            "50": 16,
+            "100": 12,
+            "200": 12
+          },
+          "winPct": "55.7",
+          "medianFinalBalance": 67,
+          "draftsPerRun": 26.12,
+          "modsPerRun": 16.55,
+          "buysPerRun": 9.24,
+          "pickTiers": {
+            "rare": 684,
+            "epic": 599,
+            "common": 300,
+            "legendary": 72
+          }
+        },
+        "saver": {
+          "medianRounds": 45,
+          "meanRounds": 52,
+          "survival": {
+            "10": 100,
+            "25": 100,
+            "50": 40,
+            "100": 4,
+            "200": 1
+          },
+          "winPct": "46.7",
+          "medianFinalBalance": 401,
+          "draftsPerRun": 23.75,
+          "modsPerRun": 22.62,
+          "buysPerRun": 0,
+          "pickTiers": {
+            "rare": 977,
+            "epic": 651,
+            "common": 562,
+            "legendary": 72
+          }
+        },
+        "no-draft": {
+          "medianRounds": 41,
+          "meanRounds": 43,
+          "survival": {
+            "10": 100,
+            "25": 100,
+            "50": 24,
+            "100": 0,
+            "200": 0
+          },
+          "winPct": "43.0",
+          "medianFinalBalance": 395,
+          "draftsPerRun": 18.2,
+          "modsPerRun": 0,
+          "buysPerRun": 0,
+          "pickTiers": {}
+        }
+      }
+    },
+    {
+      "name": "growth 1.15",
+      "growth": 1.15,
+      "startBalance": 1000,
+      "potScale": 1,
+      "policies": {
+        "random": {
+          "medianRounds": 19,
+          "meanRounds": 32,
+          "survival": {
+            "10": 99,
+            "25": 33,
+            "50": 10,
+            "100": 6,
+            "200": 5
+          },
+          "winPct": "49.9",
+          "medianFinalBalance": 78,
+          "draftsPerRun": 15.61,
+          "modsPerRun": 11.73,
+          "buysPerRun": 5.84,
+          "pickTiers": {
+            "common": 663,
+            "epic": 153,
+            "rare": 342,
+            "legendary": 15
+          }
+        },
+        "card-smart": {
+          "medianRounds": 21,
+          "meanRounds": 41,
+          "survival": {
+            "10": 98,
+            "25": 37,
+            "50": 13,
+            "100": 11,
+            "200": 11
+          },
+          "winPct": "55.7",
+          "medianFinalBalance": 90,
+          "draftsPerRun": 22.41,
+          "modsPerRun": 13.77,
+          "buysPerRun": 8.49,
+          "pickTiers": {
+            "rare": 580,
+            "epic": 512,
+            "common": 228,
+            "legendary": 57
+          }
+        },
+        "smart-buyer": {
+          "medianRounds": 21,
+          "meanRounds": 41,
+          "survival": {
+            "10": 98,
+            "25": 37,
+            "50": 13,
+            "100": 11,
+            "200": 11
+          },
+          "winPct": "55.7",
+          "medianFinalBalance": 90,
+          "draftsPerRun": 22.41,
+          "modsPerRun": 13.77,
+          "buysPerRun": 8.49,
+          "pickTiers": {
+            "rare": 580,
+            "epic": 512,
+            "common": 228,
+            "legendary": 57
+          }
+        },
+        "saver": {
+          "medianRounds": 31,
+          "meanRounds": 34,
+          "survival": {
+            "10": 100,
+            "25": 95,
+            "50": 8,
+            "100": 0,
+            "200": 0
+          },
+          "winPct": "45.2",
+          "medianFinalBalance": 479,
+          "draftsPerRun": 14.94,
+          "modsPerRun": 14.94,
+          "buysPerRun": 0,
+          "pickTiers": {
+            "rare": 656,
+            "epic": 427,
+            "common": 365,
+            "legendary": 46
+          }
+        },
+        "no-draft": {
+          "medianRounds": 30,
+          "meanRounds": 31,
+          "survival": {
+            "10": 100,
+            "25": 90,
+            "50": 1,
+            "100": 0,
+            "200": 0
+          },
+          "winPct": "43.1",
+          "medianFinalBalance": 362,
+          "draftsPerRun": 12.99,
+          "modsPerRun": 0,
+          "buysPerRun": 0,
+          "pickTiers": {}
+        }
+      }
+    },
+    {
+      "name": "start $500",
+      "growth": 1.07,
+      "startBalance": 500,
+      "potScale": 1,
+      "policies": {
+        "random": {
+          "medianRounds": 24,
+          "meanRounds": 40,
+          "survival": {
+            "10": 97,
+            "25": 49,
+            "50": 13,
+            "100": 8,
+            "200": 8
+          },
+          "winPct": "51.8",
+          "medianFinalBalance": 33,
+          "draftsPerRun": 20.4,
+          "modsPerRun": 14.28,
+          "buysPerRun": 6.08,
+          "pickTiers": {
+            "common": 843,
+            "epic": 169,
+            "rare": 394,
+            "legendary": 22
+          }
+        },
+        "card-smart": {
+          "medianRounds": 29,
+          "meanRounds": 49,
+          "survival": {
+            "10": 98,
+            "25": 60,
+            "50": 21,
+            "100": 12,
+            "200": 10
+          },
+          "winPct": "55.0",
+          "medianFinalBalance": 44,
+          "draftsPerRun": 26.16,
+          "modsPerRun": 17.58,
+          "buysPerRun": 7.91,
+          "pickTiers": {
+            "rare": 740,
+            "epic": 598,
+            "common": 352,
+            "legendary": 68
+          }
+        },
+        "smart-buyer": {
+          "medianRounds": 29,
+          "meanRounds": 49,
+          "survival": {
+            "10": 98,
+            "25": 60,
+            "50": 21,
+            "100": 12,
+            "200": 10
+          },
+          "winPct": "55.0",
+          "medianFinalBalance": 44,
+          "draftsPerRun": 26.16,
+          "modsPerRun": 17.58,
+          "buysPerRun": 7.91,
+          "pickTiers": {
+            "rare": 740,
+            "epic": 598,
+            "common": 352,
+            "legendary": 68
+          }
+        },
+        "saver": {
+          "medianRounds": 58,
+          "meanRounds": 72,
+          "survival": {
+            "10": 100,
+            "25": 100,
+            "50": 63,
+            "100": 18,
+            "200": 6
+          },
+          "winPct": "48.8",
+          "medianFinalBalance": 299,
+          "draftsPerRun": 34.68,
+          "modsPerRun": 28.45,
+          "buysPerRun": 0,
+          "pickTiers": {
+            "rare": 1208,
+            "epic": 827,
+            "common": 715,
+            "legendary": 95
+          }
+        },
+        "no-draft": {
+          "medianRounds": 45,
+          "meanRounds": 48,
+          "survival": {
+            "10": 100,
+            "25": 100,
+            "50": 37,
+            "100": 0,
+            "200": 0
+          },
+          "winPct": "42.9",
+          "medianFinalBalance": 186,
+          "draftsPerRun": 20.37,
+          "modsPerRun": 0,
+          "buysPerRun": 0,
+          "pickTiers": {}
+        }
+      }
+    },
+    {
+      "name": "start $2000",
+      "growth": 1.07,
+      "startBalance": 2000,
+      "potScale": 1,
+      "policies": {
+        "random": {
+          "medianRounds": 34,
+          "meanRounds": 65,
+          "survival": {
+            "10": 100,
+            "25": 74,
+            "50": 27,
+            "100": 20,
+            "200": 19
+          },
+          "winPct": "54.4",
+          "medianFinalBalance": 81,
+          "draftsPerRun": 34.78,
+          "modsPerRun": 20.96,
+          "buysPerRun": 14.76,
+          "pickTiers": {
+            "common": 1110,
+            "epic": 286,
+            "rare": 663,
+            "legendary": 37
+          }
+        },
+        "card-smart": {
+          "medianRounds": 39,
+          "meanRounds": 80,
+          "survival": {
+            "10": 100,
+            "25": 79,
+            "50": 39,
+            "100": 28,
+            "200": 27
+          },
+          "winPct": "58.7",
+          "medianFinalBalance": 146,
+          "draftsPerRun": 46.54,
+          "modsPerRun": 25.57,
+          "buysPerRun": 18.54,
+          "pickTiers": {
+            "rare": 1085,
+            "epic": 975,
+            "common": 377,
+            "legendary": 120
+          }
+        },
+        "smart-buyer": {
+          "medianRounds": 39,
+          "meanRounds": 80,
+          "survival": {
+            "10": 100,
+            "25": 79,
+            "50": 39,
+            "100": 28,
+            "200": 27
+          },
+          "winPct": "58.7",
+          "medianFinalBalance": 146,
+          "draftsPerRun": 46.54,
+          "modsPerRun": 25.57,
+          "buysPerRun": 18.54,
+          "pickTiers": {
+            "rare": 1085,
+            "epic": 975,
+            "common": 377,
+            "legendary": 120
+          }
+        },
+        "saver": {
+          "medianRounds": 79,
+          "meanRounds": 101,
+          "survival": {
+            "10": 100,
+            "25": 100,
+            "50": 97,
+            "100": 35,
+            "200": 13
+          },
+          "winPct": "49.9",
+          "medianFinalBalance": 1671,
+          "draftsPerRun": 49.89,
+          "modsPerRun": 37.89,
+          "buysPerRun": 0,
+          "pickTiers": {
+            "rare": 1592,
+            "epic": 1121,
+            "common": 948,
+            "legendary": 128
+          }
+        },
+        "no-draft": {
+          "medianRounds": 62,
+          "meanRounds": 65,
+          "survival": {
+            "10": 100,
+            "25": 100,
+            "50": 91,
+            "100": 2,
+            "200": 0
+          },
+          "winPct": "43.0",
+          "medianFinalBalance": 491,
+          "draftsPerRun": 27.55,
+          "modsPerRun": 0,
+          "buysPerRun": 0,
+          "pickTiers": {}
+        }
+      }
+    },
+    {
+      "name": "pot x0.8",
+      "growth": 1.07,
+      "startBalance": 1000,
+      "potScale": 0.8,
+      "policies": {
+        "random": {
+          "medianRounds": 24,
+          "meanRounds": 33,
+          "survival": {
+            "10": 99,
+            "25": 49,
+            "50": 9,
+            "100": 4,
+            "200": 2
+          },
+          "winPct": "47.4",
+          "medianFinalBalance": 37,
+          "draftsPerRun": 15,
+          "modsPerRun": 13.12,
+          "buysPerRun": 4.64,
+          "pickTiers": {
+            "common": 780,
+            "epic": 149,
+            "rare": 363,
+            "legendary": 20
+          }
+        },
+        "card-smart": {
+          "medianRounds": 26,
+          "meanRounds": 39,
+          "survival": {
+            "10": 100,
+            "25": 56,
+            "50": 14,
+            "100": 7,
+            "200": 6
+          },
+          "winPct": "51.3",
+          "medianFinalBalance": 51,
+          "draftsPerRun": 19.66,
+          "modsPerRun": 15.05,
+          "buysPerRun": 6.29,
+          "pickTiers": {
+            "rare": 635,
+            "epic": 522,
+            "common": 282,
+            "legendary": 66
+          }
+        },
+        "smart-buyer": {
+          "medianRounds": 26,
+          "meanRounds": 39,
+          "survival": {
+            "10": 100,
+            "25": 56,
+            "50": 14,
+            "100": 7,
+            "200": 6
+          },
+          "winPct": "51.3",
+          "medianFinalBalance": 51,
+          "draftsPerRun": 19.66,
+          "modsPerRun": 15.05,
+          "buysPerRun": 6.29,
+          "pickTiers": {
+            "rare": 635,
+            "epic": 522,
+            "common": 282,
+            "legendary": 66
+          }
+        },
+        "saver": {
+          "medianRounds": 59,
+          "meanRounds": 65,
+          "survival": {
+            "10": 100,
+            "25": 100,
+            "50": 71,
+            "100": 9,
+            "200": 2
+          },
+          "winPct": "47.8",
+          "medianFinalBalance": 368,
+          "draftsPerRun": 30.38,
+          "modsPerRun": 28.24,
+          "buysPerRun": 0,
+          "pickTiers": {
+            "rare": 1188,
+            "epic": 833,
+            "common": 709,
+            "legendary": 94
+          }
+        },
+        "no-draft": {
+          "medianRounds": 49,
+          "meanRounds": 50,
+          "survival": {
+            "10": 100,
+            "25": 100,
+            "50": 45,
+            "100": 0,
+            "200": 0
+          },
+          "winPct": "43.0",
+          "medianFinalBalance": 232,
+          "draftsPerRun": 21.28,
+          "modsPerRun": 0,
+          "buysPerRun": 0,
+          "pickTiers": {}
+        }
+      }
+    },
+    {
+      "name": "pot x1.25",
+      "growth": 1.07,
+      "startBalance": 1000,
+      "potScale": 1.25,
+      "policies": {
+        "random": {
+          "medianRounds": 34,
+          "meanRounds": 64,
+          "survival": {
+            "10": 99,
+            "25": 71,
+            "50": 28,
+            "100": 19,
+            "200": 19
+          },
+          "winPct": "55.2",
+          "medianFinalBalance": 62,
+          "draftsPerRun": 34.64,
+          "modsPerRun": 20.75,
+          "buysPerRun": 13.21,
+          "pickTiers": {
+            "common": 1157,
+            "epic": 252,
+            "rare": 636,
+            "legendary": 30
+          }
+        },
+        "card-smart": {
+          "medianRounds": 33,
+          "meanRounds": 67,
+          "survival": {
+            "10": 100,
+            "25": 68,
+            "50": 31,
+            "100": 21,
+            "200": 21
+          },
+          "winPct": "58.6",
+          "medianFinalBalance": 74,
+          "draftsPerRun": 38.46,
+          "modsPerRun": 21.21,
+          "buysPerRun": 14.25,
+          "pickTiers": {
+            "rare": 893,
+            "epic": 794,
+            "common": 326,
+            "legendary": 108
+          }
+        },
+        "smart-buyer": {
+          "medianRounds": 33,
+          "meanRounds": 67,
+          "survival": {
+            "10": 100,
+            "25": 68,
+            "50": 31,
+            "100": 21,
+            "200": 21
+          },
+          "winPct": "58.6",
+          "medianFinalBalance": 74,
+          "draftsPerRun": 38.46,
+          "modsPerRun": 21.21,
+          "buysPerRun": 14.25,
+          "pickTiers": {
+            "rare": 893,
+            "epic": 794,
+            "common": 326,
+            "legendary": 108
+          }
+        },
+        "saver": {
+          "medianRounds": 112,
+          "meanRounds": 128,
+          "survival": {
+            "10": 100,
+            "25": 100,
+            "50": 95,
+            "100": 53,
+            "200": 36
+          },
+          "winPct": "51.5",
+          "medianFinalBalance": 17189,
+          "draftsPerRun": 65.5,
+          "modsPerRun": 41.64,
+          "buysPerRun": 0,
+          "pickTiers": {
+            "rare": 1753,
+            "epic": 1221,
+            "common": 1050,
+            "legendary": 140
+          }
+        },
+        "no-draft": {
+          "medianRounds": 63,
+          "meanRounds": 69,
+          "survival": {
+            "10": 100,
+            "25": 100,
+            "50": 83,
+            "100": 11,
+            "200": 0
+          },
+          "winPct": "43.2",
+          "medianFinalBalance": 607,
+          "draftsPerRun": 29.48,
+          "modsPerRun": 0,
+          "buysPerRun": 0,
+          "pickTiers": {}
+        }
+      }
+    }
+  ]
+}

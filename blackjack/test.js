@@ -342,20 +342,20 @@ check('naiveValue ignores trap mods (Heavy 5 stays 5)',
 // --- Draft spend cap: never drop below the next round's min bet ---
 check('nextMinBet: 10 -> 11 at base growth', vm.runInContext(`state = freshState(); nextMinBet()`, sandbox) === 11);
 check('nextMinBet: High Roller slows growth (10 -> 11)', vm.runInContext(`state = freshState(); state.upgrades.highRoller = 1; nextMinBet()`, sandbox) === 11);
-check('nextMinBet: High Stakes speeds growth (10 -> 14)', vm.runInContext(`state = freshState(); state.upgrades.highStakes = 1; nextMinBet()`, sandbox) === 14);
+check('nextMinBet: High Stakes speeds growth (10 -> 13)', vm.runInContext(`state = freshState(); state.upgrades.highStakes = 1; nextMinBet()`, sandbox) === 13);
 check('nextRound uses nextMinBet', vm.runInContext(`state = freshState(); state.balance = 1000; nextRound(); state.minBet`, sandbox) === 11);
-check('canAfford: spending down to exactly 2x the next min bet is allowed',
-  vm.runInContext(`state = freshState(); state.balance = 100; canAfford(78)`, sandbox) === true);
-check('canAfford: spending below 2x the next min bet is blocked',
-  vm.runInContext(`state = freshState(); state.balance = 100; canAfford(79)`, sandbox) === false);
+check('canAfford: spending down to exactly 3x the next min bet is allowed',
+  vm.runInContext(`state = freshState(); state.balance = 100; canAfford(67)`, sandbox) === true);
+check('canAfford: spending below 3x the next min bet is blocked',
+  vm.runInContext(`state = freshState(); state.balance = 100; canAfford(68)`, sandbox) === false);
 check('buyDraftUpgrade blocked when it would break the reserve',
-  vm.runInContext(`state = freshState(); state.draftOpen = true; state.draftBought = false; state.draftUpgrade = upgradeById('goldRush'); state.balance = 321; buyDraftUpgrade(); state.balance`, sandbox) === 321);
+  vm.runInContext(`state = freshState(); state.draftOpen = true; state.draftBought = false; state.draftUpgrade = upgradeById('goldRush'); state.balance = 332; buyDraftUpgrade(); state.balance`, sandbox) === 332);
 check('buyDraftUpgrade allowed when the reserve survives',
-  vm.runInContext(`state = freshState(); state.draftOpen = true; state.draftBought = false; state.draftUpgrade = upgradeById('goldRush'); state.balance = 322; buyDraftUpgrade(); state.balance`, sandbox) === 22);
+  vm.runInContext(`state = freshState(); state.draftOpen = true; state.draftBought = false; state.draftUpgrade = upgradeById('goldRush'); state.balance = 333; buyDraftUpgrade(); state.balance`, sandbox) === 33);
 check('rerollDraft blocked when it would break the reserve',
-  vm.runInContext(`state = freshState(); state.draftOpen = true; state.balance = 46; state.rerolls = 0; rerollDraft(); state.balance + ':' + state.rerolls`, sandbox) === '46:0');
+  vm.runInContext(`state = freshState(); state.draftOpen = true; state.balance = 57; state.rerolls = 0; rerollDraft(); state.balance + ':' + state.rerolls`, sandbox) === '57:0');
 check('rerollDraft allowed when the reserve survives',
-  vm.runInContext(`state = freshState(); state.draftOpen = true; state.balance = 47; state.rerolls = 0; rerollDraft(); state.balance + ':' + state.rerolls`, sandbox) === '22:1');
+  vm.runInContext(`state = freshState(); state.draftOpen = true; state.balance = 58; state.rerolls = 0; rerollDraft(); state.balance + ':' + state.rerolls`, sandbox) === '33:1');
 
 // --- Draft odds display ---
 check('draftOdds: percentages sum to ~100 and common > rare > epic > legendary',
@@ -367,8 +367,8 @@ check('draftOdds: no modifiers on a fresh run',
 check('draftOdds: lists active rarity modifiers',
   vm.runInContext(`state = freshState(); state.upgrades.rareHunt = 1; state.upgrades.legendaryLuck = 2; draftOdds().modifiers.join(' ')`, sandbox).includes('Rare Hunt') &&
   vm.runInContext(`state = freshState(); state.upgrades.rareHunt = 1; state.upgrades.legendaryLuck = 2; draftOdds().modifiers.join(' ')`, sandbox).includes('Legendary Luck Lv2'));
-check('renderDraft shows the 2x reserve in the spendable line',
-  vm.runInContext(`state = freshState(); state.balance = 100; state.draftOpen = true; state.draftOptions = []; state.draftUpgrade = null; renderDraft(); document.getElementById('draftBalance').textContent`, sandbox).includes('Spendable: $78'));
+check('renderDraft shows the 3x reserve in the spendable line',
+  vm.runInContext(`state = freshState(); state.balance = 100; state.draftOpen = true; state.draftOptions = []; state.draftUpgrade = null; renderDraft(); document.getElementById('draftBalance').textContent`, sandbox).includes('Spendable: $67'));
 check('renderDraft shows balance and roll odds',
   vm.runInContext(`state = freshState(); state.balance = 500; state.draftOpen = true; state.draftOptions = [{ card: { rank: '5', suit: '♠', mods: [], uid: 1 }, mod: modById('feather') }]; state.draftUpgrade = upgradeById('goldRush'); renderDraft(); document.getElementById('draftBalance').textContent + '|' + document.getElementById('draftOdds').textContent`, sandbox).includes('Balance: $500') &&
   vm.runInContext(`state = freshState(); state.balance = 500; state.draftOpen = true; state.draftOptions = [{ card: { rank: '5', suit: '♠', mods: [], uid: 1 }, mod: modById('feather') }]; state.draftUpgrade = upgradeById('goldRush'); renderDraft(); document.getElementById('draftOdds').textContent`, sandbox).includes('Roll odds:'));
@@ -510,7 +510,7 @@ check('Joker: value 10, drops to 1 when 10 would bust',
   vm.runInContext(`handValue([{rank:'5',suit:'♠',mods:['joker'],uid:1},{rank:'10',suit:'♥',mods:[],uid:2},{rank:'9',suit:'♦',mods:[],uid:3}])`, sandbox) === 20);
 check('Joker desc says 10, or 1 if 10 would bust', g('modById("joker").desc').includes('10, or 1 if 10 would bust'));
 check('Null and Snare are rare', g('modById("null").tier') === 'rare' && g('modById("snare").tier') === 'rare');
-check('Base min-bet growth is 1.10', g('freshState().minGrowth') === 1.10);
+check('Base min-bet growth is 1.07', g('freshState().minGrowth') === 1.07);
 
 // --- Duplicate-card reworks: Vampire, Joker, Marked, Big Spender ---
 // Vampire: +25% of pot on any win, +50% instead when the dealer busts.
@@ -547,8 +547,8 @@ check('Post-win draft buy leaves the reserve intact and nextRound survives',
     state.draftUpgrade = upgradeById('goldRush'); // $300 rare
     buyDraftUpgrade(); // blocked: 110 - 300 < 11
     const blocked = state.balance === 110;
-    state.balance = 322; buyDraftUpgrade(); // 322 - 300 = 22 = 2x nextMinBet
-    const bought = state.balance === 22 && state.upgrades.goldRush === 1;
+    state.balance = 333; buyDraftUpgrade(); // 333 - 300 = 33 = 3x nextMinBet
+    const bought = state.balance === 33 && state.upgrades.goldRush === 1;
     nextRound(); // minBet 11, balance 22 -> survives
     return blocked && bought && !state.gameOver && state.minBet === 11;
   })()`, sandbox));
@@ -557,8 +557,8 @@ check('Post-loss draft buy is blocked by the reserve',
     state = freshState(); state.balance = 90; // lost a $10 hand
     state.draftOpen = true; state.draftBought = false;
     state.draftUpgrade = upgradeById('goldRush');
-    buyDraftUpgrade(); // blocked: 90 - 300 < 2x nextMinBet
-    return state.balance === 90 && !canAfford(69) && canAfford(68);
+    buyDraftUpgrade(); // blocked: 90 - 300 < 3x nextMinBet
+    return state.balance === 90 && !canAfford(58) && canAfford(57);
   })()`, sandbox));
 check('Interest: $1 per $100 held, capped at $5',
   vm.runInContext(`(() => {
