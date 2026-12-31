@@ -94,7 +94,10 @@ function naiveValue(card, hand, i) {
   if (card.mods.includes('bomb')) return 10;
   if (card.mods.includes('wild')) {
     // Fill to exactly 21 when safe (2+ cards, no bust); otherwise 10 or 1.
-    if (hand.length >= 2) {
+    // Only a lone Wild may fill: with 2+ Wilds, count each as 10 and let
+    // adjustedTotal drop them to 1 as needed — recursing into another
+    // Wild's value would loop forever.
+    if (hand.length >= 2 && hand.filter(c => c.mods.includes('wild')).length === 1) {
       const others = hand.reduce((s, o, j) => s + (j === i ? 0 : naiveValue(o, hand, j)), 0);
       if (others + 10 <= 21) return 21 - others;
     }
