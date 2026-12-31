@@ -489,7 +489,20 @@ check('Draft option names the exact card it modifies',
     state.draftUpgrade = null;
     renderDraft();
     document.createElement = orig;
-    return seen.some(el => el.innerHTML.includes('Modifies this card: K♥ (base value 10, currently unmodified)'));
+    return seen.some(el => el.innerHTML.includes('Base value 10 · unmodified'));
+  })()`, sandbox));
+check('Played deck minis get the played class (X marker) without losing their tier class',
+  vm.runInContext(`(() => {
+    const seen = [];
+    const orig = document.createElement;
+    document.createElement = () => { const el = orig(); seen.push(el); return el; };
+    state = freshState();
+    state.deck = [{ rank: '5', suit: '♠', mods: ['heavy'], uid: 1 }, { rank: '9', suit: '♥', mods: [], uid: 2 }];
+    state.played = new Set([1]);
+    render();
+    document.createElement = orig;
+    return seen.some(el => el.className === 'mini modified rare played') &&
+      seen.some(el => el.className === 'mini red');
   })()`, sandbox));
 check('Draft only ever offers unmodified cards (no overwriting a better card)',
   vm.runInContext(`(() => {
