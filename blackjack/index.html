@@ -52,7 +52,7 @@
 <section>
   <h2>Your Deck</h2>
   <div class="panel">
-    <p>Gold cards are modified. The dealer uses a separate generic deck.</p>
+    <p>Gold cards are modified. Greyed-out cards have been played and return on the next reshuffle. The dealer uses a separate generic deck.</p>
     <div class="deck-list" id="deckList"></div>
   </div>
 </section>
@@ -73,6 +73,8 @@
   <div class="modal">
     <h2>Win! Modify a Card</h2>
     <p class="stats-line">Pick one card to modify — required. The upgrade is optional and doesn't close this screen. Rerolls cost money.</p>
+    <p class="draft-balance" id="draftBalance"></p>
+    <p class="draft-odds" id="draftOdds"></p>
     <div class="draft-grid" id="draftGrid"></div>
     <button id="rerollBtn" class="action secondary">Reroll</button>
     <button id="skipBtn" class="action secondary">Skip (no mod)</button>
@@ -107,8 +109,10 @@
 </div>
 
 <div class="rules">
-  <p>Win a hand to modify one of your unmodified cards. The dealer draws from a separate generic deck. The minimum bet rises every round — if your balance falls below it, you die. Upgrades appear only on the draft screen and stack when re-bought. Every 5th round is a boss round: the dealer hits 17 and stands on 16. Some mods trap the dealer instead of helping you — Rigged, Hex, Snare, Jinx and Poison change how he plays. Build hand types (Pair, Straight, Flush…) to multiply your pot.</p>
+  <p>Win a hand to modify one of your unmodified cards. The dealer draws from a separate generic deck. The minimum bet rises every round — if your balance falls below it, you die. Upgrades appear only on the draft screen and stack when re-bought. Every 5th round is a boss round: the dealer hits 17 and stands on 16. Most mods trap the dealer instead of helping you — Heavy, Feather, Double, Null, Royal, Ace Up, Ace Low, Deflate, Inflate, Rigged, Hex, Snare, Jinx, Poison and the legendary Curse change how he plays. Mods and upgrades come in common, rare, epic and legendary tiers — rarer means stronger, and upgrades like Rare Hunt and Legendary Luck raise your odds of drawing them. Build hand types (Pair, Straight, Flush…) to multiply your pot.</p>
 </div>
+
+<div id="tooltip" class="tooltip" hidden></div>
 
 <script src="data.js"></script>
 <script src="game.js"></script>

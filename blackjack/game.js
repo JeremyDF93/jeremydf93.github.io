@@ -3,17 +3,19 @@ let uidCounter = 0;
 
 function freshState() {
   return {
-    balance: 1000, round: 1, minBet: 10, minGrowth: 1.15,
+    balance: 1000, round: 1, minBet: 10, minGrowth: 1.10,
     wins: 0, losses: 0, pushes: 0,
-    deck: standardDeck(), shoe: [], dealerShoe: [],
+    deck: standardDeck(), shoe: [], dealerShoe: [], played: new Set(),
     hands: [], dealerHand: [], bet: 0, inHand: false, canDouble: false, doubled: false,
     rerolls: 0, upgrades: {},
     draftOptions: [], draftUpgrade: null,
     gameOver: false, draftSize: 3, draftOpen: false, draftBought: false,
+    draftPicked: false, draftPickedIndex: -1,
     log: [], triggered: new Set(),
     message: 'Place your bet to start the run.',
     dealerRevealed: false,
-    poisonPending: false, dealerFirstDrawn: false,
+    dealerFirstDrawn: false,
+    poisonDrawn: false,
   };
 }
 
@@ -36,8 +38,13 @@ function shuffle(arr) {
 }
 
 function drawFrom(deck, shoeKey) {
-  if (state[shoeKey].length < 10) state[shoeKey] = shuffle([...deck]);
-  return state[shoeKey].pop();
+  if (state[shoeKey].length < 10) {
+    state[shoeKey] = shuffle([...deck]);
+    if (shoeKey === 'shoe') state.played = new Set(); // reshuffle: every card is back in play
+  }
+  const card = state[shoeKey].pop();
+  if (shoeKey === 'shoe') state.played.add(card.uid);
+  return card;
 }
 
 function drawPlayer() {
@@ -63,34 +70,57 @@ function drawDealer() {
 }
 
 // Dealer traps: mods in your hand that change how the dealer plays.
-// Returns the dealer's effective hand value (Jinx: aces = 1; Poison: the
-// dealer's last card counts +2 until he draws again).
+// Returns the set of trap ids in your hand.
 function dealerEffects() {
   const traps = new Set();
   state.hands.forEach(c => c.mods.forEach(m => traps.add(m)));
   return traps;
 }
 
+// The dealer's effective value of a single card, under the traps in your
+// hand. Ace traps (Jinx/Ace Low: 1, Ace Up: 12) and face traps (Null: 1,
+// Royal/Snare: 11) are mutually exclusive — the first one in your hand
+// wins, so a hand with both Jinx and Ace Up still has a well-defined value.
+function dealerCardValue(card, traps) {
+  if (card.rank === 'A') {
+    if (traps.has('jinx') || traps.has('aceLow')) return 1;
+    if (traps.has('aceUp')) return 12;
+    return 11;
+  }
+  if (['J', 'Q', 'K'].includes(card.rank)) {
+    if (traps.has('null')) return 1;
+    if (traps.has('royal') || traps.has('snare')) return 11;
+    // Crimson: red face cards count +1 (10 -> 11), after the face traps.
+    if (traps.has('crimson') && RED.includes(card.suit)) return 11;
+    return 10;
+  }
+  // Crimson: red cards count +1 (max 11), after the ace/face traps above.
+  if (traps.has('crimson') && RED.includes(card.suit)) return Math.min(baseValue(card.rank) + 1, 11);
+  return baseValue(card.rank);
+}
+
 function dealerHandValue(hand) {
   const traps = dealerEffects();
-  if (!traps.has('jinx') && !traps.has('poison')) return handValue(hand);
-  const values = hand.map((card, i) => {
-    let v = baseValue(card.rank);
-    if (traps.has('jinx') && card.rank === 'A') v = 1;
-    if (traps.has('poison') && i === hand.length - 1) v += 2;
-    return v;
-  });
+  if (!traps.has('jinx') && !traps.has('aceLow') && !traps.has('aceUp') &&
+      !traps.has('null') && !traps.has('snare') && !traps.has('royal') &&
+      !traps.has('crimson')) {
+    return handValue(hand);
+  }
+  const values = hand.map(card => dealerCardValue(card, traps));
   return adjustedTotal(values, hand);
 }
 
 function dealerIsSoft(hand) {
-  if (dealerEffects().has('jinx')) return false;
-  return isSoft(hand);
+  const traps = dealerEffects();
+  if (dealerHandValue(hand) > 21) return false;
+  // Soft means an ace is still counted as 11. Ace Up locks aces to 12 and
+  // Jinx/Ace Low lock them to 1, so neither counts as soft.
+  return hand.some(card => card.rank === 'A' && dealerCardValue(card, traps) === 11);
 }
 
 function naiveValue(card, hand, i) {
   const base = baseValue(card.rank);
-  if (card.mods.includes('joker')) return 0;
+  if (card.mods.includes('joker')) return 10;
   if (card.mods.includes('bomb')) return 10;
   if (card.mods.includes('wild')) {
     // Fill to exactly 21 when safe (2+ cards, no bust); otherwise 10 or 1.
@@ -112,30 +142,22 @@ function naiveValue(card, hand, i) {
     hand.forEach((o, j) => { if (j !== i) m = Math.max(m, baseValue(o.rank)); });
     return m;
   }
-  if (card.mods.includes('double')) return base * 2;
-  if (card.mods.includes('halve')) return Math.max(Math.floor(base / 2), 1);
-  if (card.mods.includes('heavy')) return Math.min(base + 1, 11);
-  if (card.mods.includes('feather')) return Math.max(base - 1, 1);
-  if (card.mods.includes('inflate')) return Math.min(base + 2, 11);
-  if (card.mods.includes('deflate')) return Math.max(base - 2, 1);
-  if (card.mods.includes('crimson') && RED.includes(card.suit)) return Math.min(base + 1, 11);
   if (card.mods.includes('lucky7') && card.rank === '7') return 7;
   if (card.mods.includes('bigSpender')) return 10;
-  if (card.mods.includes('royal') && ['J', 'Q', 'K'].includes(card.rank)) return 11;
-  if (card.mods.includes('aceUp') && card.rank === 'A') return 12;
-  if (card.mods.includes('aceLow') && card.rank === 'A') return 1;
   return base;
 }
 
 function adjustedTotal(values, hand) {
-  let sum = 0, aces = 0, wilds = 0;
+  let sum = 0, aces = 0, wilds = 0, jokers = 0;
   hand.forEach((card, i) => {
     sum += values[i];
     if (values[i] === 11 && card.rank === 'A') aces++;
     if (card.mods.includes('wild')) wilds++;
+    if (card.mods.includes('joker')) jokers++;
   });
   while (sum > 21 && aces > 0) { sum -= 10; aces--; }
   while (sum > 21 && wilds > 0) { sum -= 9; wilds--; }
+  while (sum > 21 && jokers > 0) { sum -= 9; jokers--; }
   return sum;
 }
 
@@ -175,6 +197,19 @@ function handMath(hand, hideLast) {
   if (hideLast) return parts.join(' + ') + ' = ?';
   const raw = values.reduce((a, b) => a + b, 0);
   const total = handValue(hand);
+  return raw === total ? parts.join(' + ') + ` = ${total}` : parts.join(' + ') + ` = ${raw} → ${total}`;
+}
+
+// Dealer math: same format as handMath, but each card uses its trap-aware
+// dealer value so the line matches the dealer's actual total.
+function dealerMath(hand, hideLast) {
+  if (!hand.length) return '';
+  const traps = dealerEffects();
+  const values = hand.map(card => dealerCardValue(card, traps));
+  const parts = hand.map((c, i) => (hideLast && i === 1 ? '🂠 (?)' : `${cardLabel(c)} (${values[i]})`));
+  if (hideLast) return parts.join(' + ') + ' = ?';
+  const raw = values.reduce((a, b) => a + b, 0);
+  const total = dealerHandValue(hand);
   return raw === total ? parts.join(' + ') + ` = ${total}` : parts.join(' + ') + ` = ${raw} → ${total}`;
 }
 
@@ -319,12 +354,11 @@ function deal() {
   state.triggered = new Set();
   state.dealerRevealed = false;
   state.dealerFirstDrawn = false;
-  state.poisonPending = false;
+  state.poisonDrawn = false;
   state.message = isBossRound() ? '⚠ BOSS ROUND — the dealer hits 17 and stands on 16.' : 'Your move.';
 
-  drawDealer();
-  drawDealer();
-
+  // Deal the player first: dealer traps (Rigged, Curse, …) only apply once
+  // the player's hand is known, so the dealer's cards must come after.
   // Initial deal: exactly two cards. If modifiers bust the opening pair,
   // re-deal so the player always gets a decision.
   let attempts = 0;
@@ -337,6 +371,9 @@ function deal() {
   } while (handValue(state.hands) > 21 && attempts < 5);
   if (attempts > 1) log(`Initial deal busted — re-dealt ${attempts} times.`);
   if (handValue(state.hands) > 21) { resolve('bust'); return; }
+
+  drawDealer();
+  drawDealer();
 
   const playerBJ = isBlackjack(state.hands);
   const dealerBJ = isBlackjack(state.dealerHand);
@@ -420,15 +457,36 @@ function dealerPlay() {
   const lvl = level('steadyHand');
   const traps = dealerEffects();
   const boss = isBossRound();
+  const cursed = traps.has('curse');
+  if (cursed) log('💀 Curse! The dealer is doomed — he keeps drawing until he busts.');
   while (true) {
     const v = dealerHandValue(state.dealerHand);
     const soft = dealerIsSoft(state.dealerHand);
-    if (v === 16 && traps.has('snare')) break;
-    if (v < 17) { drawDealer(); continue; }
-    if (v === 17 && soft && lvl >= 1) { drawDealer(); continue; }
-    if (v === 18 && soft && lvl >= 2) { drawDealer(); continue; }
-    if (v === 17 && !soft && (lvl >= 3 || traps.has('hex') || boss)) { drawDealer(); continue; }
-    if (v === 17 && soft && boss) { drawDealer(); continue; }
+    if (cursed && v <= 21) { drawDealer(); continue; }
+    if (v === 16 && (traps.has('deflate') || traps.has('snare'))) {
+      // Snare: face cards count as 11, so a 16 built on a face card is
+      // really 16 — the dealer stands. A plain 16 still hits.
+      if (!traps.has('snare') || state.dealerHand.some(c => ['J', 'Q', 'K'].includes(c.rank))) break;
+    }
+    if (v === 17 && traps.has('feather')) break;
+    // Inflate: the dealer hits on 16 even on boss rounds (bosses stand on 16).
+    // Must stay above the v < 17 draw, or it never fires.
+    if (v === 16 && traps.has('inflate')) { drawDealer(); continue; }
+    // Poison: the dealer is forced to take one extra card, even on a stand.
+    if (traps.has('poison') && !state.poisonDrawn) {
+      state.poisonDrawn = true;
+      drawDealer();
+      continue;
+    }
+    if (v < 17) {
+      if (traps.has('double')) { drawDealer(); drawDealer(); }
+      else drawDealer();
+      continue;
+    }
+    if (v === 17 && soft && (lvl >= 1 || traps.has('heavy') || traps.has('null') || boss)) { drawDealer(); continue; }
+    if (v === 18 && soft && (lvl >= 2 || traps.has('null'))) { drawDealer(); continue; }
+    if (v === 17 && !soft && (lvl >= 3 || traps.has('hex') || traps.has('jinx') || traps.has('null') || boss)) { drawDealer(); continue; }
+    if (v === 18 && !soft && traps.has('null')) { drawDealer(); continue; }
     break;
   }
   resolve('dealerDone');
@@ -567,20 +625,31 @@ function resolve(outcome) {
   else nextRound();
 }
 
+// The min bet the next round will demand, before interest is credited.
+// Guarantee at least +$1: ceil() alone stalls (and can even shrink) the
+// bet at low values once High Roller slows the growth factor.
+function nextMinBet() {
+  const factor = Math.pow(0.85, level('highRoller')) * (level('highStakes') ? 1.2 : 1);
+  return Math.max(state.minBet + 1, Math.ceil(state.minBet * state.minGrowth * factor));
+}
+
+// Draft spending must never drop the balance below the next round's min
+// bet — the player has to be able to bet again after the draft closes.
+function canAfford(cost) {
+  return state.balance - cost >= nextMinBet();
+}
+
 function nextRound() {
   state.round++;
   state.bet = 0;
-  const factor = Math.pow(0.85, level('highRoller')) * (level('highStakes') ? 1.2 : 1);
-  // Guarantee at least +$1: ceil() alone stalls (and can even shrink) the
-  // bet at low values once High Roller slows the growth factor.
-  state.minBet = Math.max(state.minBet + 1, Math.ceil(state.minBet * state.minGrowth * factor));
+  state.minBet = nextMinBet();
   // Interest: $1 per $100 held, capped at $5 — Balatro-style breathing room.
   const interest = Math.min(5, Math.floor(state.balance / 100));
   if (interest > 0) {
     state.balance += interest;
     log(`💰 Interest: +$${interest} (balance $${state.balance}).`);
   }
-  if (level('riggedShoe') >= 1) state.shoe = [];
+  if (level('riggedShoe') >= 1) { state.shoe = []; state.played = new Set(); }
   if (level('riggedShoe') >= 2) state.dealerShoe = [];
   state.message = isBossRound()
     ? `⚠ Round ${state.round} — BOSS ROUND. The dealer hits 17 and stands on 16. Minimum bet $${state.minBet}.`
@@ -605,17 +674,44 @@ function gameOver() {
   render();
 }
 
+// Draft odds by tier: common 8, rare 4, epic 2, legendary 1. Rare Hunt
+// doubles rare/epic odds, Legendary Luck doubles legendary odds, and
+// Trap Dealer doubles dealer traps (any tier).
+function modWeight(m) {
+  let w = m.tier === 'legendary' ? 1 : m.tier === 'epic' ? 2 : m.tier === 'rare' ? 4 : 8;
+  if (m.tier === 'rare' || m.tier === 'epic') w *= Math.pow(2, level('rareHunt'));
+  if (m.tier === 'legendary') w *= Math.pow(2, level('legendaryLuck'));
+  if (TRAP_MODS.includes(m.id)) w *= Math.pow(2, level('trapDealer'));
+  return w;
+}
+
 function weightedMod(card) {
   const pool = MODS.filter(m => m.applies(card));
   if (!pool.length) return null;
-  const trapBoost = Math.pow(2, level('trapDealer'));
   const weighted = [];
   pool.forEach(m => {
-    const w = m.tier === 'rare' ? 2 : 1;
-    const extra = TRAP_MODS.includes(m.id) ? trapBoost : 1;
-    for (let n = 0; n < w * extra; n++) weighted.push(m);
+    for (let n = 0; n < modWeight(m); n++) weighted.push(m);
   });
   return weighted[Math.floor(Math.random() * weighted.length)];
+}
+
+// Per-tier roll odds over the cards actually eligible right now, using
+// the same weights as weightedMod(), plus the active modifier list.
+function draftOdds() {
+  const eligible = state.deck.filter(c => c.mods.length === 0);
+  const cards = eligible.length ? eligible : [{ rank: '5', suit: '♠', mods: [] }];
+  const totals = { common: 0, rare: 0, epic: 0, legendary: 0 };
+  cards.forEach(card => {
+    MODS.filter(m => m.applies(card)).forEach(m => { totals[m.tier] += modWeight(m); });
+  });
+  const sum = totals.common + totals.rare + totals.epic + totals.legendary || 1;
+  const pct = {};
+  for (const tier of Object.keys(totals)) pct[tier] = Math.round((totals[tier] / sum) * 1000) / 10;
+  const modifiers = [];
+  if (level('trapDealer')) modifiers.push(`Trap Dealer Lv${level('trapDealer')}: dealer traps ×${Math.pow(2, level('trapDealer'))}`);
+  if (level('rareHunt')) modifiers.push(`Rare Hunt Lv${level('rareHunt')}: rare/epic ×${Math.pow(2, level('rareHunt'))}`);
+  if (level('legendaryLuck')) modifiers.push(`Legendary Luck Lv${level('legendaryLuck')}: legendary ×${Math.pow(2, level('legendaryLuck'))}`);
+  return { pct, modifiers };
 }
 
 function makeDraftOptions() {
@@ -630,23 +726,39 @@ function makeDraftOptions() {
   return options;
 }
 
+function pickDraftUpgrade() {
+  const pool = UPGRADES.filter(u => level(u.id) < u.max);
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+}
+
 function openDraft() {
   state.draftSize = 3 + level('goldRush');
   state.draftOptions = makeDraftOptions();
-  state.draftUpgrade = UPGRADES[Math.floor(Math.random() * UPGRADES.length)];
+  state.draftUpgrade = pickDraftUpgrade();
   state.rerolls = 0;
   state.draftOpen = true;
   state.draftBought = false;
+  state.draftPicked = false;
+  state.draftPickedIndex = -1;
   $('draftOverlay').hidden = false;
   renderDraft();
 }
 
 function renderDraft() {
+  const next = nextMinBet();
+  $('draftBalance').textContent =
+    `Balance: $${state.balance} · Next round min bet: $${next} · Spendable: $${Math.max(0, state.balance - next)}`;
+  const odds = draftOdds();
+  const pctLine = `Roll odds: Common ${odds.pct.common.toFixed(1)}% · Rare ${odds.pct.rare.toFixed(1)}% · Epic ${odds.pct.epic.toFixed(1)}% · Legendary ${odds.pct.legendary.toFixed(1)}%`;
+  $('draftOdds').textContent = odds.modifiers.length
+    ? `${pctLine} — ${odds.modifiers.join(' · ')}`
+    : `${pctLine} — no modifiers`;
+
   const grid = $('draftGrid');
   grid.innerHTML = '';
   state.draftOptions.forEach((opt, i) => {
     const el = document.createElement('div');
-    el.className = 'draft-card';
+    el.className = 'draft-card ' + opt.mod.tier + (state.draftPicked ? (i === state.draftPickedIndex ? ' bought' : ' disabled') : '');
     el.dataset.index = i;
     const preview = opt.mod.preview(opt.card, [opt.card], 0);
     el.innerHTML = `
@@ -662,44 +774,57 @@ function renderDraft() {
 
   const up = state.draftUpgrade;
   const upEl = document.createElement('div');
-  upEl.className = 'draft-card upgrade';
   upEl.id = 'draftUpgradeCard';
-  const owned = level(up.id);
-  const bought = state.draftBought;
-  const affordable = state.balance >= up.price;
-  if (bought) upEl.classList.add('bought');
-  if (!affordable || bought) upEl.classList.add('disabled');
-  upEl.innerHTML = `
-    <div class="tag ${up.tier}">${up.tier} upgrade</div>
-    <div class="big">⬆</div>
-    <div class="modname">${up.name}</div>
-    <p>${up.desc}</p>
-    <p class="current">${up.stack}</p>
-    ${owned ? `<div class="owned">Owned ×${owned} — buying again stacks</div>` : ''}
-    ${bought ? `<div class="owned">✓ Bought — pick a card to continue</div>` : `<div class="price">$${up.price}</div>`}`;
-  if (!bought && affordable) upEl.addEventListener('click', buyDraftUpgrade);
-  grid.appendChild(upEl);
+  if (!up) {
+    upEl.className = 'draft-card upgrade disabled';
+    upEl.innerHTML = `
+      <div class="tag">upgrades</div>
+      <div class="big">⬆</div>
+      <div class="modname">All upgrades maxed</div>
+      <p>Every upgrade has reached its max level.</p>`;
+    grid.appendChild(upEl);
+  } else {
+    upEl.className = 'draft-card upgrade ' + up.tier;
+    const owned = level(up.id);
+    const bought = state.draftBought;
+    const affordable = canAfford(up.price);
+    const blockedByReserve = !bought && state.balance >= up.price && !affordable;
+    if (bought) upEl.classList.add('bought');
+    if (!affordable || bought) upEl.classList.add('disabled');
+    upEl.innerHTML = `
+      <div class="tag ${up.tier}">${up.tier} upgrade</div>
+      <div class="big">⬆</div>
+      <div class="modname">${up.name}</div>
+      <p>${up.desc}</p>
+      <p class="current">${up.stack}</p>
+      ${owned ? `<div class="owned">Owned ×${owned} / ${up.max} — buying again stacks</div>` : ''}
+      ${blockedByReserve ? `<div class="owned">⚠ Would leave less than the next round's min bet ($${next})</div>` : ''}
+      ${bought ? `<div class="owned">✓ Bought</div>` : `<div class="price">$${up.price}</div>`}`;
+    if (!bought && affordable) upEl.addEventListener('click', buyDraftUpgrade);
+    grid.appendChild(upEl);
+  }
 
-  $('rerollBtn').disabled = state.balance < rerollCost();
-  $('rerollBtn').textContent = `Reroll ($${rerollCost()})`;
+  $('rerollBtn').disabled = state.draftPicked || !canAfford(rerollCost());
+  $('rerollBtn').textContent = state.draftPicked ? 'Reroll (locked)' : `Reroll ($${rerollCost()})`;
   $('skipBtn').disabled = false;
-  $('skipBtn').textContent = 'Skip (no mod)';
+  $('skipBtn').textContent = state.draftPicked ? 'Continue →' : 'Skip (no mod)';
 }
 
 function pickDraft(i) {
-  if (!state.draftOpen) return;
+  if (!state.draftOpen || state.draftPicked) return;
   const opt = state.draftOptions[i];
   if (!opt) return;
   opt.card.mods.push(opt.mod.id);
+  state.draftPicked = true;
+  state.draftPickedIndex = i;
   log(`✦ ${cardLabel(opt.card)} is now ${opt.mod.name}.`);
-  state.draftOpen = false;
-  $('draftOverlay').hidden = true;
-  nextRound();
+  renderDraft();
+  render();
 }
 
 function skipDraft() {
   if (!state.draftOpen) return;
-  log('Skipped the draft — no card modified.');
+  if (!state.draftPicked) log('Skipped the draft — no card modified.');
   state.draftOpen = false;
   $('draftOverlay').hidden = true;
   nextRound();
@@ -708,23 +833,23 @@ function skipDraft() {
 function buyDraftUpgrade() {
   if (!state.draftOpen || state.draftBought) return;
   const up = state.draftUpgrade;
-  if (!up || state.balance < up.price) return;
+  if (!up || level(up.id) >= up.max || !canAfford(up.price)) return;
   state.balance -= up.price;
   state.upgrades[up.id] = level(up.id) + 1;
   state.draftBought = true;
   log(`⬆ Bought ${up.name} (level ${state.upgrades[up.id]}).`);
-  renderDraft();
-  render();
+  if (state.draftPicked) skipDraft();
+  else { renderDraft(); render(); }
 }
 
 function rerollDraft() {
-  if (!state.draftOpen) return;
+  if (!state.draftOpen || state.draftPicked) return;
   const cost = rerollCost();
-  if (state.balance < cost) return;
+  if (!canAfford(cost)) return;
   state.balance -= cost;
   state.rerolls++;
   state.draftOptions = makeDraftOptions();
-  state.draftUpgrade = UPGRADES[Math.floor(Math.random() * UPGRADES.length)];
+  state.draftUpgrade = pickDraftUpgrade();
   state.draftBought = false;
   renderDraft();
   render();
@@ -774,7 +899,6 @@ function cardEl(card, hidden, hand, i) {
     <div class="suit">${card.suit}</div>
     <div class="corner">${rankLabel(card.rank)}</div>
     ${card.mods.length ? `<div class="mod">✦ ${modName}</div>` : ''}`;
-  el.title = cardTooltip(card, hand, i);
   el.dataset.tooltip = cardTooltip(card, hand, i);
   return el;
 }
@@ -798,10 +922,10 @@ function render() {
     ? (state.dealerRevealed || level('sharpEye') >= 1 ? `(${dealerHandValue(state.dealerHand)})` : '(?)')
     : '';
   $('dealerMath').textContent = state.dealerHand && state.dealerHand.length
-    ? handMath(state.dealerHand, hideHole) : '';
+    ? dealerMath(state.dealerHand, hideHole) : '';
   const traps = dealerEffects();
   $('dealerTraps').textContent = state.dealerHand.length && traps.size
-    ? `🪤 Dealer trapped: ${[...traps].map(id => modById(id).name).join(', ')}` : '';
+    ? `🪤 Dealer trapped: ${[...traps].filter(id => TRAP_MODS.includes(id)).map(id => modById(id).name).join(', ')}` : '';
   const dealerPeek = level('peek') >= 2 ? peekCard('dealerShoe') : null;
   $('dealerPeek').innerHTML = dealerPeek ? peekHtml(dealerPeek, "Dealer's next card") : '';
 
@@ -824,10 +948,9 @@ function render() {
   deckList.innerHTML = '';
   state.deck.forEach(card => {
     const mini = document.createElement('span');
-    mini.className = 'mini' + (RED.includes(card.suit) ? ' red' : '') + (card.mods.length ? ' modified' : '');
+    mini.className = 'mini' + (RED.includes(card.suit) ? ' red' : '') + (card.mods.length ? ' modified' : '') + (state.played.has(card.uid) ? ' played' : '');
     const modName = card.mods.map(id => modById(id).name).join(' + ');
     mini.textContent = cardLabel(card) + (card.mods.length ? ` ✦ ${modName}` : '');
-    mini.title = cardTooltip(card);
     mini.dataset.tooltip = cardTooltip(card);
     deckList.appendChild(mini);
   });
@@ -845,7 +968,7 @@ function render() {
       if (!up) return;
       const chip = document.createElement('div');
       chip.className = 'upgrade-chip ' + up.tier;
-      chip.innerHTML = `<b>⬆ ${up.name}</b> <span class="lvl">Lv ${lvl}</span>
+      chip.innerHTML = `<b>⬆ ${up.name}</b> <span class="lvl">Lv ${lvl}${lvl >= up.max ? ' (max)' : ` / ${up.max}`}</span>
         <span class="tier">${up.tier}</span>
         <span class="effect">${up.desc} ${up.stack}</span>`;
       upEl.appendChild(chip);
@@ -879,9 +1002,9 @@ function renderReference() {
     if (filter === 'traps' && !DEALER_TRAP_MODS.includes(mod.id)) return;
     if (!matches(mod.name, mod.desc)) return;
     const el = document.createElement('div');
-    el.className = 'ref-item' + (DEALER_TRAP_MODS.includes(mod.id) ? ' trap' : '');
+    el.className = 'ref-item ' + mod.tier + (DEALER_TRAP_MODS.includes(mod.id) ? ' trap' : '');
     el.innerHTML = `<b>${DEALER_TRAP_MODS.includes(mod.id) ? '🪤 ' : '✦ '}${mod.name}</b>
-      <span class="tier">${mod.tier}</span>
+      <span class="tier ${mod.tier}">${mod.tier}</span>
       <span class="effect">${mod.desc}</span>`;
     modList.appendChild(el);
   });
@@ -897,9 +1020,9 @@ function renderReference() {
     if (filter === 'mods' || filter === 'traps' || filter === 'handtypes') return;
     if (!matches(up.name, up.desc + ' ' + up.stack)) return;
     const el = document.createElement('div');
-    el.className = 'ref-item upgrade';
+    el.className = 'ref-item upgrade ' + up.tier;
     el.innerHTML = `<b>⬆ ${up.name}</b>
-      <span class="tier">${up.tier} · $${up.price}</span>
+      <span class="tier ${up.tier}">${up.tier} · $${up.price} · max Lv ${up.max}</span>
       <span class="effect">${up.desc}</span>
       <span class="effect stack">${up.stack}</span>`;
     upList.appendChild(el);
@@ -939,6 +1062,27 @@ function openReference() { $('refOverlay').hidden = false; renderReference(); }
 function closeReference() { $('refOverlay').hidden = true; }
 
 function $(id) { return document.getElementById(id); }
+
+// Custom tooltip: a single positioned element fed by data-tooltip, instead
+// of the browser's native title popup. Positioned above the hovered card,
+// clamped to the viewport so it never clips off-screen.
+function showTooltip(el) {
+  const tip = $('tooltip');
+  tip.textContent = el.dataset.tooltip;
+  tip.hidden = false;
+  const r = el.getBoundingClientRect();
+  tip.style.left = Math.max(8, Math.min(r.left + r.width / 2 - tip.offsetWidth / 2, window.innerWidth - tip.offsetWidth - 8)) + 'px';
+  tip.style.top = Math.max(8, r.top - tip.offsetHeight - 8) + 'px';
+}
+function hideTooltip() { $('tooltip').hidden = true; }
+document.addEventListener('mouseover', e => {
+  const el = e.target.closest('[data-tooltip]');
+  if (el) showTooltip(el);
+});
+document.addEventListener('mouseout', e => {
+  if (e.target.closest('[data-tooltip]')) hideTooltip();
+});
+document.addEventListener('scroll', hideTooltip, true);
 
 $('dealBtn').addEventListener('click', deal);
 $('hitBtn').addEventListener('click', hit);
