@@ -785,7 +785,7 @@ function renderDraft() {
     el.innerHTML = `
       <div class="tag ${opt.mod.tier}">${opt.mod.tier}</div>
       <div class="big">${cardLabel(opt.card)}</div>
-      <div class="target">Base value ${baseValue(opt.card.rank)} · unmodified</div>
+      <div class="target">Modifies: ${cardLabel(opt.card)} · base value ${baseValue(opt.card.rank)} · unmodified</div>
       <div class="arrow">▼</div>
       <div class="modname">✦ ${opt.mod.name}</div>
       <p>${opt.mod.desc}</p>
