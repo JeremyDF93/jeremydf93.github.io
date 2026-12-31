@@ -78,18 +78,25 @@ function dealerEffects() {
 }
 
 // The dealer's effective value of a single card, under the traps in your
-// hand. Ace traps (Jinx/Ace Low: 1, Ace Up: 12) and face traps (Null: 1,
-// Royal/Snare: 11) are mutually exclusive — the first one in your hand
-// wins, so a hand with both Jinx and Ace Up still has a well-defined value.
+// hand. Ace traps (Ace Low: 1, Ace Up: 12) and face traps (Null: 1,
+// Royal: 11) are mutually exclusive — the first one in your hand wins, so
+// a hand with both Ace Low and Ace Up still has a well-defined value.
+// Jinx and Snare target only the literal '10' rank, so they never clash
+// with the face traps.
 function dealerCardValue(card, traps) {
   if (card.rank === 'A') {
-    if (traps.has('jinx') || traps.has('aceLow')) return 1;
+    if (traps.has('aceLow')) return 1;
     if (traps.has('aceUp')) return 12;
     return 11;
   }
+  if (card.rank === '10') {
+    if (traps.has('jinx')) return 1;
+    if (traps.has('snare')) return 11;
+    return 10;
+  }
   if (['J', 'Q', 'K'].includes(card.rank)) {
     if (traps.has('null')) return 1;
-    if (traps.has('royal') || traps.has('snare')) return 11;
+    if (traps.has('royal')) return 11;
     // Crimson: red face cards count +1 (10 -> 11), after the face traps.
     if (traps.has('crimson') && RED.includes(card.suit)) return 11;
     return 10;
@@ -101,9 +108,9 @@ function dealerCardValue(card, traps) {
 
 function dealerHandValue(hand) {
   const traps = dealerEffects();
-  if (!traps.has('jinx') && !traps.has('aceLow') && !traps.has('aceUp') &&
-      !traps.has('null') && !traps.has('snare') && !traps.has('royal') &&
-      !traps.has('crimson')) {
+  if (!traps.has('aceLow') && !traps.has('aceUp') &&
+      !traps.has('null') && !traps.has('royal') && !traps.has('jinx') &&
+      !traps.has('snare') && !traps.has('crimson')) {
     return handValue(hand);
   }
   const values = hand.map(card => dealerCardValue(card, traps));
@@ -176,6 +183,22 @@ function computeValues(hand) {
 
 function effectiveValue(card, hand, i) {
   return computeValues(hand)[i];
+}
+
+// How many Jokers actually drop from 10 to 1 to avoid a bust, mirroring
+// adjustedTotal's order (aces, then Wilds, then Jokers). A Joker that
+// never drops is just a 10 and earns no bonus.
+function jokerDrops(hand) {
+  const values = computeValues(hand);
+  let sum = values.reduce((a, b) => a + b, 0);
+  let aces = hand.filter((c, i) => values[i] === 11 && c.rank === 'A').length;
+  let wilds = hand.filter(c => c.mods.includes('wild')).length;
+  while (sum > 21 && aces > 0) { sum -= 10; aces--; }
+  while (sum > 21 && wilds > 0) { sum -= 9; wilds--; }
+  let drops = 0;
+  const jokers = hand.filter(c => c.mods.includes('joker')).length;
+  while (sum > 21 && drops < jokers) { sum -= 9; drops++; }
+  return drops;
 }
 
 function handValue(hand) {
@@ -262,14 +285,12 @@ function potText() {
     total += bonus;
     parts.push(`Gilded ×${gilded} +50% of pot $${base} = +$${bonus}${raw !== bonus ? ` (rounded from $${raw.toFixed(2)})` : ''}`);
   }
-  if (handValue(state.hands) === 21) {
-    const jokers = countMod(state.hands, 'joker');
-    if (jokers) {
-      const raw = base * 1.0 * jokers;
-      const bonus = Math.round(raw);
-      total += bonus;
-      parts.push(`Joker ×${jokers} (at 21) +100% of pot $${base} = +$${bonus}${raw !== bonus ? ` (rounded from $${raw.toFixed(2)})` : ''}`);
-    }
+  const jd = jokerDrops(state.hands);
+  if (jd) {
+    const raw = base * 1.0 * jd;
+    const bonus = Math.round(raw);
+    total += bonus;
+    parts.push(`Joker ×${jd} (dropped to 1) +100% of pot $${base} = +$${bonus}${raw !== bonus ? ` (rounded from $${raw.toFixed(2)})` : ''}`);
   }
   if (state.doubled && level('bold')) {
     const raw = base * 0.5 * level('bold');
@@ -292,12 +313,6 @@ function potText() {
       parts.push(`Lucky 7 ×${lucky} (at 17) +50% of pot $${base} = +$${bonus}${raw !== bonus ? ` (rounded from $${raw.toFixed(2)})` : ''}`);
     }
   }
-  if (state.doubled && hasMod(state.hands, 'bigSpender')) {
-    const raw = base * 1.0;
-    const bonus = Math.round(raw);
-    total += bonus;
-    parts.push(`Big Spender (doubled win) +100% of pot $${base} = +$${bonus}`);
-  }
   if (level('highStakes')) {
     const raw = base * 0.25 * level('highStakes');
     const bonus = Math.round(raw);
@@ -313,9 +328,12 @@ function potText() {
   let text = `Pot: $${total} (${parts.join(' · ')})`;
   const vamp = countMod(state.hands, 'vampire');
   if (vamp) {
-    const raw = base * 0.5 * vamp;
+    const raw = base * 0.25 * vamp;
     const bonus = Math.round(raw);
-    text += ` · if dealer busts: Vampire ×${vamp} +50% of pot $${base} = +$${bonus}${raw !== bonus ? ` (rounded from $${raw.toFixed(2)})` : ''} → $${total + bonus}`;
+    text += ` · Vampire ×${vamp} +25% of pot $${base} = +$${bonus}${raw !== bonus ? ` (rounded from $${raw.toFixed(2)})` : ''} → $${total + bonus}`;
+    const bustRaw = base * 0.5 * vamp;
+    const bustBonus = Math.round(bustRaw);
+    text += ` · if dealer busts: +$${bustBonus} instead (50% total) → $${total + bustBonus}`;
   }
   return text;
 }
@@ -463,11 +481,12 @@ function dealerPlay() {
     const v = dealerHandValue(state.dealerHand);
     const soft = dealerIsSoft(state.dealerHand);
     if (cursed && v <= 21) { drawDealer(); continue; }
-    if (v === 16 && (traps.has('deflate') || traps.has('snare'))) {
-      // Snare: face cards count as 11, so a 16 built on a face card is
-      // really 16 — the dealer stands. A plain 16 still hits.
-      if (!traps.has('snare') || state.dealerHand.some(c => ['J', 'Q', 'K'].includes(c.rank))) break;
-    }
+    // Deflate: stand on 16. Snare: 10s count as 11, so a 16 built on a
+    // 10 is really 16 — stand; a plain 16 still hits. Big Spender: when
+    // you doubled, stand on 16.
+    if (v === 16 && (traps.has('deflate') ||
+        (traps.has('snare') && state.dealerHand.some(c => c.rank === '10')) ||
+        (state.doubled && traps.has('bigSpender')))) break;
     if (v === 17 && traps.has('feather')) break;
     // Inflate: the dealer hits on 16 even on boss rounds (bosses stand on 16).
     // Must stay above the v < 17 draw, or it never fires.
@@ -485,7 +504,7 @@ function dealerPlay() {
     }
     if (v === 17 && soft && (lvl >= 1 || traps.has('heavy') || traps.has('null') || boss)) { drawDealer(); continue; }
     if (v === 18 && soft && (lvl >= 2 || traps.has('null'))) { drawDealer(); continue; }
-    if (v === 17 && !soft && (lvl >= 3 || traps.has('hex') || traps.has('jinx') || traps.has('null') || boss)) { drawDealer(); continue; }
+    if (v === 17 && !soft && (lvl >= 3 || traps.has('hex') || traps.has('null') || boss)) { drawDealer(); continue; }
     if (v === 18 && !soft && traps.has('null')) { drawDealer(); continue; }
     break;
   }
@@ -526,9 +545,17 @@ function resolve(outcome) {
     state.message = `You win ${pv} vs ${dv}!`;
     log(`Round ${state.round}: ${pv} beats ${dv} — won $${state.bet}.`);
   } else if (pv < dv) {
-    result = 'lose';
-    state.message = `Dealer wins ${dv} vs ${pv}.`;
-    log(`Round ${state.round}: ${pv} loses to ${dv} — lost $${state.bet}.`);
+    // Marked: a seen dealer blackjack pushes instead of losing.
+    if (dv === 21 && state.dealerHand.length === 2 && hasMod(state.hands, 'marked')) {
+      result = 'push';
+      payout = state.bet;
+      state.message = 'Marked! You saw the dealer\'s blackjack — push.';
+      log(`Round ${state.round}: Marked — dealer blackjack pushes.`);
+    } else {
+      result = 'lose';
+      state.message = `Dealer wins ${dv} vs ${pv}.`;
+      log(`Round ${state.round}: ${pv} loses to ${dv} — lost $${state.bet}.`);
+    }
   } else {
     result = 'push';
     payout = state.bet;
@@ -547,23 +574,20 @@ function resolve(outcome) {
       notes.push(`Gilded +$${bonus}`);
       state.hands.forEach(c => { if (c.mods.includes('gilded')) state.triggered.add(c.uid); });
     }
-    if (dv > 21) {
-      const vamp = countMod(state.hands, 'vampire');
-      if (vamp) {
-        const bonus = Math.round(basePot * 0.5 * vamp);
-        payout += bonus;
-        notes.push(`Vampire +$${bonus}`);
-        state.hands.forEach(c => { if (c.mods.includes('vampire')) state.triggered.add(c.uid); });
-      }
+    const vamp = countMod(state.hands, 'vampire');
+    if (vamp) {
+      const bonus = Math.round(basePot * (dv > 21 ? 0.5 : 0.25) * vamp);
+      payout += bonus;
+      notes.push(`Vampire +$${bonus}`);
+      state.hands.forEach(c => { if (c.mods.includes('vampire')) state.triggered.add(c.uid); });
     }
-    if (pv === 21) {
-      const jokers = countMod(state.hands, 'joker');
-      if (jokers) {
-        const bonus = Math.round(basePot * 1.0 * jokers);
-        payout += bonus;
-        notes.push(`Joker +$${bonus}`);
-        state.hands.forEach(c => { if (c.mods.includes('joker')) state.triggered.add(c.uid); });
-      }
+    // Joker pays only when it actually dropped to 1 to save the hand.
+    const jd = jokerDrops(state.hands);
+    if (jd) {
+      const bonus = Math.round(basePot * 1.0 * jd);
+      payout += bonus;
+      notes.push(`Joker +$${bonus}`);
+      state.hands.forEach(c => { if (c.mods.includes('joker')) state.triggered.add(c.uid); });
     }
     if (state.doubled && level('bold')) {
       const bonus = Math.round(basePot * 0.5 * level('bold'));
@@ -584,11 +608,8 @@ function resolve(outcome) {
         notes.push(`Lucky 7 +$${bonus}`);
       }
     }
-    if (state.doubled && hasMod(state.hands, 'bigSpender')) {
-      const bonus = Math.round(basePot * 1.0);
-      payout += bonus;
-      notes.push(`Big Spender +$${bonus}`);
-    }
+    // Big Spender no longer pays a bonus: doubling makes the dealer stand
+    // on 16 (see dealerPlay), which is its whole effect.
     if (level('highStakes')) {
       const bonus = Math.round(basePot * 0.25 * level('highStakes'));
       payout += bonus;

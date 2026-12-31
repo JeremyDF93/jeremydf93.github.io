@@ -166,9 +166,16 @@ function runIsolation(modId, hands, seed) {
 }
 
 // --- 2. Full runs: real economy, random draft picks ---
-function handleDraft(picks, buys) {
+// Draft strategies: greedy buys any affordable upgrade; saver never buys;
+// reroll-first rerolls once when affordable, then buys; card-only never
+// buys or rerolls (cards only).
+function handleDraft(picks, buys, strategy) {
   let guard = 0;
   while (g('state.draftOpen') && guard++ < 10) {
+    if (strategy === 'reroll-first' && g('state.rerolls') === 0 && g('canAfford(rerollCost())')) {
+      run('rerollDraft()');
+      continue;
+    }
     const n = g('state.draftOptions.length');
     if (n) {
       const i = Math.floor(Math.random() * n);
@@ -176,14 +183,14 @@ function handleDraft(picks, buys) {
       run('pickDraft(' + i + ')');
     }
     const up = g('state.draftUpgrade ? state.draftUpgrade.id : null');
-    if (up && g('canAfford(state.draftUpgrade.price)')) {
+    if (up && strategy !== 'saver' && strategy !== 'card-only' && g('canAfford(state.draftUpgrade.price)')) {
       buys[up] = (buys[up] || 0) + 1;
       run('buyDraftUpgrade()');
     }
     if (g('state.draftOpen')) run('skipDraft()');
   }
 }
-function runFull(seed, roundCap) {
+function runFull(seed, roundCap, strategy) {
   reseed(seed);
   run('state = freshState();');
   const stats = newStats();
@@ -192,7 +199,7 @@ function runFull(seed, roundCap) {
     const before = snapshot();
     playHand();
     capture(before, stats);
-    handleDraft(picks, buys);
+    handleDraft(picks, buys, strategy || 'greedy');
     // A hand that didn't resolve (e.g. balance < minBet) ends the run.
     if (g('state.wins') + g('state.losses') + g('state.pushes') === before.wins + before.losses + before.pushes) break;
   }
@@ -247,7 +254,8 @@ for (const f of fulls) {
   roundsSum += f.rounds; finalSum += f.finalBalance;
   if (f.survived) survived++;
 }
-console.log(`\nFull runs (${RUNS}): avg rounds ${Math.round(roundsSum / RUNS)} · survived to cap ${survived}/${RUNS} · ` +
+const median = (arr) => { const s = [...arr].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+console.log(`\nFull runs (${RUNS}): avg rounds ${Math.round(roundsSum / RUNS)} · median rounds ${median(fulls.map(f => f.rounds))} · survived to cap ${survived}/${RUNS} · ` +
   `avg final balance $${Math.round(finalSum / RUNS)}`);
 console.log(`Overall: win ${pct(agg.wins, agg.hands)}% · push ${pct(agg.pushes, agg.hands)}% · ` +
   `dealer bust ${pct(agg.dealerBustsAll, agg.hands)}% · player bust ${pct(agg.playerBustsAll, agg.hands)}% · ` +
@@ -258,9 +266,24 @@ console.log(`Loss causes: bust ${agg.lossBust} (${pct(agg.lossBust, agg.losses)}
 console.log('Most-picked mods:', Object.entries(allPicks).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `${k}×${v}`).join(' '));
 console.log('Most-bought upgrades:', Object.entries(allBuys).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `${k}×${v}`).join(' '));
 
+// Spending strategies: same seeds, different draft behavior. Median rounds
+// is the honest difficulty metric (mean final balance is inflated by the
+// one run that compounds to millions).
+console.log('\nSpending strategies (same seeds):');
+const strategyAgg = {};
+for (const strategy of ['greedy', 'saver', 'reroll-first', 'card-only']) {
+  const runs = [];
+  for (let i = 0; i < RUNS; i++) runs.push(runFull(1000 + i, CAP, strategy));
+  const sAgg = newStats();
+  for (const f of runs) for (const k of Object.keys(f.stats)) sAgg[k] += f.stats[k];
+  const surv = runs.filter(f => f.survived).length;
+  strategyAgg[strategy] = { medianRounds: median(runs.map(f => f.rounds)), avgRounds: Math.round(runs.reduce((a, f) => a + f.rounds, 0) / runs.length), survived: surv, winPct: pct(sAgg.wins, sAgg.hands) };
+  console.log(`  ${strategy.padEnd(13)} median ${strategyAgg[strategy].medianRounds} rounds · avg ${strategyAgg[strategy].avgRounds} · survived ${surv}/${RUNS} · win ${strategyAgg[strategy].winPct}%`);
+}
+
 fs.writeFileSync(__dirname + '/sim-report.json', JSON.stringify({
   handsPerMod: HANDS, fullRuns: RUNS, roundCap: CAP, seed: SEED,
   baseline, mods: rows.map(r => ({ id: r.id, name: r.name, tier: r.tier, stats: r.stats })),
-  fullRunsAgg: agg, allPicks, allBuys,
+  fullRunsAgg: agg, allPicks, allBuys, strategyAgg,
 }, null, 2));
 console.log('\nReport written to sim-report.json');
