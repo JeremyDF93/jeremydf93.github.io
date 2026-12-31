@@ -455,5 +455,49 @@ check('Buying an upgrade after picking a card closes the draft',
     return state.draftOpen === false && state.upgrades.goldRush === 1;
   })()`, sandbox));
 
+// --- Rarity-colored modified cards and draft target visibility ---
+check('cardTier picks the highest rarity among a card\'s mods',
+  vm.runInContext(`cardTier({ mods: ['feather', 'curse'] }) === 'legendary' && cardTier({ mods: ['feather', 'heavy'] }) === 'rare' && cardTier({ mods: [] }) === null`, sandbox));
+check('cardEl colors modified cards by mod rarity, not gold',
+  vm.runInContext(`(() => {
+    const mk = mods => cardEl({ rank: '5', suit: '♠', mods, uid: 1 }, false, [{ rank: '5', suit: '♠', mods, uid: 1 }], 0).className;
+    return mk(['feather']).includes('modified common') && mk(['heavy']).includes('modified rare') &&
+      mk(['hex']).includes('modified epic') && mk(['curse']).includes('modified legendary') &&
+      mk(['feather', 'curse']).includes('modified legendary') && mk([]) === 'card';
+  })()`, sandbox));
+check('Deck list minis carry the same rarity tier class',
+  vm.runInContext(`(() => {
+    const seen = [];
+    const orig = document.createElement;
+    document.createElement = () => { const el = orig(); seen.push(el); return el; };
+    state = freshState();
+    state.deck = [{ rank: '5', suit: '♠', mods: ['heavy'], uid: 1 }, { rank: '9', suit: '♥', mods: ['curse'], uid: 2 }, { rank: '2', suit: '♣', mods: [], uid: 3 }];
+    state.played = new Set();
+    render();
+    document.createElement = orig;
+    return seen.some(el => el.className === 'mini modified rare') &&
+      seen.some(el => el.className === 'mini red modified legendary') &&
+      seen.some(el => el.className === 'mini');
+  })()`, sandbox));
+check('Draft option names the exact card it modifies',
+  vm.runInContext(`(() => {
+    const seen = [];
+    const orig = document.createElement;
+    document.createElement = () => { const el = orig(); seen.push(el); return el; };
+    state = freshState(); state.balance = 500; state.draftOpen = true;
+    state.draftOptions = [{ card: { rank: 'K', suit: '♥', mods: [], uid: 1 }, mod: modById('heavy') }];
+    state.draftUpgrade = null;
+    renderDraft();
+    document.createElement = orig;
+    return seen.some(el => el.innerHTML.includes('Modifies this card: K♥ (base value 10, currently unmodified)'));
+  })()`, sandbox));
+check('Draft only ever offers unmodified cards (no overwriting a better card)',
+  vm.runInContext(`(() => {
+    state = freshState();
+    state.deck = [{ rank: 'K', suit: '♥', mods: ['curse'], uid: 1 }, { rank: '5', suit: '♠', mods: [], uid: 2 }];
+    const opts = makeDraftOptions();
+    return opts.length === 1 && opts[0].card.uid === 2;
+  })()`, sandbox));
+
 console.log(failures ? `\n${failures} FAILURE(S)` : '\nALL PASS');
 process.exit(failures ? 1 : 0);

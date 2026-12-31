@@ -785,7 +785,7 @@ function renderDraft() {
     el.innerHTML = `
       <div class="tag ${opt.mod.tier}">${opt.mod.tier}</div>
       <div class="big">${cardLabel(opt.card)}</div>
-      <div class="base">Base value: ${baseValue(opt.card.rank)}</div>
+      <div class="target">Modifies this card: ${cardLabel(opt.card)} (base value ${baseValue(opt.card.rank)}, currently unmodified)</div>
       <div class="arrow">▼</div>
       <div class="modname">✦ ${opt.mod.name}</div>
       <p>${opt.mod.desc}</p>
@@ -905,6 +905,18 @@ function cardTooltip(card, hand, i) {
   return lines.join('\n');
 }
 
+// Highest rarity among a card's mods, or null when unmodified. A card
+// with several mods is colored by its rarest one.
+const TIER_ORDER = ['common', 'rare', 'epic', 'legendary'];
+function cardTier(card) {
+  let best = null;
+  card.mods.forEach(id => {
+    const mod = modById(id);
+    if (mod && (best === null || TIER_ORDER.indexOf(mod.tier) > TIER_ORDER.indexOf(best))) best = mod.tier;
+  });
+  return best;
+}
+
 function cardEl(card, hidden, hand, i) {
   const el = document.createElement('div');
   if (hidden) {
@@ -912,7 +924,7 @@ function cardEl(card, hidden, hand, i) {
     el.textContent = '🂠';
     return el;
   }
-  el.className = 'card' + (RED.includes(card.suit) ? ' red' : '') + (card.mods.length ? ' modified' : '');
+  el.className = 'card' + (RED.includes(card.suit) ? ' red' : '') + (card.mods.length ? ' modified ' + cardTier(card) : '');
   if (state.triggered.has(card.uid)) el.classList.add('triggered');
   const modName = card.mods.map(id => modById(id).name).join(' + ');
   el.innerHTML = `
@@ -969,7 +981,7 @@ function render() {
   deckList.innerHTML = '';
   state.deck.forEach(card => {
     const mini = document.createElement('span');
-    mini.className = 'mini' + (RED.includes(card.suit) ? ' red' : '') + (card.mods.length ? ' modified' : '') + (state.played.has(card.uid) ? ' played' : '');
+    mini.className = 'mini' + (RED.includes(card.suit) ? ' red' : '') + (card.mods.length ? ' modified ' + cardTier(card) : '') + (state.played.has(card.uid) ? ' played' : '');
     const modName = card.mods.map(id => modById(id).name).join(' + ');
     mini.textContent = cardLabel(card) + (card.mods.length ? ` ✦ ${modName}` : '');
     mini.dataset.tooltip = cardTooltip(card);

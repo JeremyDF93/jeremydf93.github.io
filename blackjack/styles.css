@@ -22,8 +22,14 @@ h1 span{color:var(--gold)}
 .deck-list .mini{cursor:help}
 .deck-list .mini:hover{outline:2px solid var(--gold);outline-offset:1px}
 .card.red{color:var(--red)}
-.card.modified{background:linear-gradient(160deg,#fff3c4 0%,#ffe27a 55%,#f5c542 100%);border:3px solid #b8860b;box-shadow:0 0 0 2px #fff3c4,0 0 18px rgba(245,197,66,.9),0 4px 10px rgba(0,0,0,.4)}
-.card.modified .suit{color:#8a6d00}
+.card.modified{border:3px solid #9ca3af;box-shadow:0 0 0 2px #e5e7eb,0 0 14px rgba(156,163,175,.7),0 4px 10px rgba(0,0,0,.4)}
+.card.modified .suit{color:#4b5563}
+.card.modified.rare{background:linear-gradient(160deg,#f3e8ff 0%,#d8b4fe 55%,#a855f7 100%);border-color:#7c3aed;box-shadow:0 0 0 2px #e9d5ff,0 0 18px rgba(192,132,252,.9),0 4px 10px rgba(0,0,0,.4)}
+.card.modified.rare .suit{color:#5b21b6}
+.card.modified.epic{background:linear-gradient(160deg,#ffedd5 0%,#fdba74 55%,#f97316 100%);border-color:#c2410c;box-shadow:0 0 0 2px #fed7aa,0 0 18px rgba(251,146,60,.9),0 4px 10px rgba(0,0,0,.4)}
+.card.modified.epic .suit{color:#7c2d12}
+.card.modified.legendary{background:linear-gradient(160deg,#fee2e2 0%,#fca5a5 55%,#ef4444 100%);border-color:#991b1b;box-shadow:0 0 0 2px #fecaca,0 0 22px rgba(255,107,107,.95),0 4px 10px rgba(0,0,0,.4)}
+.card.modified.legendary .suit{color:#7f1d1d}
 .card .rank{font-size:1.25rem;line-height:1}
 .card .suit{font-size:1.5rem;text-align:center}
 .card .corner{font-size:.85rem;align-self:flex-end}
@@ -59,7 +65,10 @@ section h2{font-size:1rem;letter-spacing:.15em;text-transform:uppercase;opacity:
 .deck-list{display:flex;flex-wrap:wrap;gap:6px;max-height:180px;overflow:auto}
 .deck-list .mini{background:#fff;color:#111;border-radius:6px;padding:4px 8px;font-weight:700;font-size:.85rem}
 .deck-list .mini.red{color:var(--red)}
-.deck-list .mini.modified{background:linear-gradient(160deg,#ffe27a,#f5c542);color:#111;border:2px solid #b8860b;box-shadow:0 0 8px rgba(245,197,66,.8)}
+.deck-list .mini.modified{background:linear-gradient(160deg,#e5e7eb,#9ca3af);color:#111;border:2px solid #4b5563;box-shadow:0 0 8px rgba(156,163,175,.8)}
+.deck-list .mini.modified.rare{background:linear-gradient(160deg,#d8b4fe,#a855f7);border-color:#7c3aed;box-shadow:0 0 8px rgba(192,132,252,.8)}
+.deck-list .mini.modified.epic{background:linear-gradient(160deg,#fdba74,#f97316);border-color:#c2410c;box-shadow:0 0 8px rgba(251,146,60,.8)}
+.deck-list .mini.modified.legendary{background:linear-gradient(160deg,#fca5a5,#ef4444);border-color:#991b1b;box-shadow:0 0 10px rgba(255,107,107,.9)}
 .deck-list .mini.modified.red{color:#111}
 .deck-list .mini.played{opacity:.3;filter:grayscale(1)}
 .deck-list .mini .m{color:#8a6d00;font-size:.7rem}
@@ -81,6 +90,7 @@ section h2{font-size:1rem;letter-spacing:.15em;text-transform:uppercase;opacity:
 .draft-card .modname{color:var(--gold);font-weight:700;margin:6px 0}
 .draft-card p{font-size:.9rem;opacity:.85;line-height:1.5;margin:6px 0}
 .draft-card .base{font-size:.8rem;opacity:.6}
+.draft-card .target{font-size:.85rem;font-weight:700;color:#ffe9a8;margin:4px 0}
 .draft-card .current{font-size:.85rem;opacity:.75;margin-top:4px}
 .draft-card .arrow{color:var(--gold);font-weight:800;font-size:1.1rem;margin:4px 0}
 .draft-card .tag{font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;opacity:.6}
