@@ -497,6 +497,8 @@ check('Every surface uses the tier variables (no hardcoded tier hexes left)', !/
 check('Draft mod cards get a tier border for every tier', css.includes('.draft-card.common{border-color:var(--tier-common-dark)}') && css.includes('.draft-card.rare{border-color:var(--tier-rare-dark)}') && css.includes('.draft-card.epic{border-color:var(--tier-epic-dark)}') && css.includes('.draft-card.legendary{border-color:var(--tier-legendary-dark);'));
 check('Played-card X marker is red', /\.deck-list \.mini\.played::after\{[^}]*color:#dc2626/.test(css));
 check('Card rank is pinned top-left (not centered)', /\.card \.rank\{[^}]*align-self:flex-start/.test(css));
+const rankSize = (css.match(/\.card \.rank\{font-size:([\d.]+)rem/) || [])[1];
+check('Card rank and corner share the same font size', !!rankSize && css.includes(`.card .corner{font-size:${rankSize}rem`));
 check('Played deck minis get the played class (X marker) without losing their tier class',
   vm.runInContext(`(() => {
     const seen = [];
