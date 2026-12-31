@@ -16,6 +16,8 @@ function freshState() {
     dealerRevealed: false,
     dealerFirstDrawn: false,
     poisonDrawn: false,
+    safetyNetSaved: false,
+    lastDrawLuck: false,
   };
 }
 
@@ -69,11 +71,13 @@ function luckCard(hand, valueFn) {
 function drawPlayer() {
   const lucky = luckCard(state.hands, handValue);
   if (lucky) {
+    state.lastDrawLuck = true;
     state.hands.push(lucky);
     log(`🍀 Lucky Draw! ${cardLabel(lucky)} makes exactly 21.`);
     refreshTriggered();
     return lucky;
   }
+  state.lastDrawLuck = false;
   const card = drawFrom(state.deck, 'shoe');
   state.hands.push(card);
   refreshTriggered();
@@ -273,9 +277,16 @@ function peekHtml(card, label) {
   return `👁 ${label}: <b>${cardLabel(card)}</b>${modText}${preview}`;
 }
 
+// Luck display, on its own line below Peek. The chance is what the next
+// draw can roll; the picked note reports whether the last draw was a
+// luck card (luck cards come from outside the shoe, so Peek still shows
+// the true next shoe card).
 function luckNote() {
   const chance = luckChance();
-  return chance > 0 ? `<span class="peek">🍀 ${Math.round(chance * 100)}% chance to draw the card that makes 21</span>` : '';
+  const parts = [];
+  if (chance > 0) parts.push(`🍀 ${Math.round(chance * 100)}% chance to draw the card that makes 21`);
+  if (state.lastDrawLuck) parts.push('🍀 Last card was picked on luck!');
+  return parts.length ? `<span class="peek">${parts.join(' · ')}</span>` : '';
 }
 
 function peekCard(shoeKey) {
@@ -404,6 +415,8 @@ function deal() {
   state.dealerRevealed = false;
   state.dealerFirstDrawn = false;
   state.poisonDrawn = false;
+  state.safetyNetSaved = false;
+  state.lastDrawLuck = false;
   state.message = 'Your move.';
 
   // Deal the player first: dealer traps (Rigged, Curse, …) only apply once
@@ -453,11 +466,13 @@ function tryBombSave() {
   return saved;
 }
 
-// Safety Net: a busting hand drops to exactly 21 instead of losing.
+// Safety Net: a busting hand drops to exactly 21 instead of losing, and
+// the hand ends immediately — the dealer plays against the saved 21.
 // Returns true if the hand was saved.
 function trySafetyNet() {
   if (handValue(state.hands) <= 21) return false;
   if (!hasMod(state.hands, 'safetyNet')) return false;
+  state.safetyNetSaved = true;
   state.hands.forEach(c => { if (c.mods.includes('safetyNet')) state.triggered.add(c.uid); });
   log('🛟 Safety Net! Your busting hand drops to 21.');
   return true;
@@ -469,10 +484,13 @@ function hit() {
   drawPlayer();
   if (handValue(state.hands) > 21) {
     if (tryBombSave()) { state.message = 'Bomb absorbed the bust!'; render(); return; }
-    if (trySafetyNet()) { state.message = 'Safety Net saved you — 21!'; render(); return; }
+    if (trySafetyNet()) { state.message = 'Safety Net saved you — 21!'; dealerPlay(); return; }
     resolve('bust');
     return;
   }
+  // Any 21 (Wild fill, luck draw, plain draw) ends the hand: the dealer
+  // plays against it instead of letting the player hit again.
+  if (handValue(state.hands) === 21) { state.message = '21! The dealer plays.'; dealerPlay(); return; }
   render();
 }
 
@@ -486,7 +504,7 @@ function doubleDown() {
   if (level('doubleTrouble') >= 1 && handValue(state.hands) <= 16) drawPlayer();
   if (handValue(state.hands) > 21) {
     if (tryBombSave()) { state.message = 'Bomb absorbed the bust!'; render(); return; }
-    if (trySafetyNet()) { state.message = 'Safety Net saved you — 21!'; render(); return; }
+    if (trySafetyNet()) { state.message = 'Safety Net saved you — 21!'; dealerPlay(); return; }
     resolve('bust');
     return;
   }
@@ -549,7 +567,9 @@ function resolve(outcome) {
   state.inHand = false;
   state.canDouble = false;
   state.dealerRevealed = true;
-  const pv = handValue(state.hands);
+  // A Safety Net save counts as exactly 21 for the comparison, even
+  // though the raw hand value is over.
+  const pv = state.safetyNetSaved ? 21 : handValue(state.hands);
   const dv = dealerHandValue(state.dealerHand);
   let result, payout = 0, notes = [];
 
@@ -1038,12 +1058,15 @@ function render() {
   const ht = handType(state.hands);
   $('playerHandType').textContent = ht ? `✦ ${ht.name} — pot ×${ht.mult}` : '';
   const playerPeek = level('peek') >= 1 ? peekCard('shoe') : null;
-  $('playerPeek').innerHTML = (playerPeek ? peekHtml(playerPeek, 'Your next card') : '') + luckNote();
+  $('playerPeek').innerHTML = playerPeek ? peekHtml(playerPeek, 'Your next card') : '';
+  $('playerLuck').innerHTML = luckNote();
 
   $('dealBtn').disabled = state.inHand || state.gameOver || state.draftOpen || state.balance < state.minBet;
-  $('hitBtn').disabled = !state.inHand;
-  $('standBtn').disabled = !state.inHand;
-  $('doubleBtn').disabled = !state.inHand || !state.canDouble || state.balance < state.bet;
+  // A 21 (or a Safety Net save) ends the hand — no more hits or doubles.
+  const handDone = state.inHand && (handValue(state.hands) >= 21 || state.safetyNetSaved);
+  $('hitBtn').disabled = !state.inHand || handDone;
+  $('standBtn').disabled = !state.inHand || handDone;
+  $('doubleBtn').disabled = !state.inHand || !state.canDouble || state.balance < state.bet || handDone;
 
   const deckList = $('deckList');
   deckList.innerHTML = '';

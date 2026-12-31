@@ -182,6 +182,74 @@ check('Double Trouble: second card only when the first leaves 16 or below', vm.r
   };
   return run('A', '2') === 4 && run('5', '2') === 3 && run('K', '2') === 3;
 })()`, sandbox));
+check('Safety Net save on hit ends the hand (dealer plays against 21)', vm.runInContext(`(() => {
+  state = freshState(); state.upgrades = {}; state.inHand = true; state.canDouble = true;
+  state.balance = 990; state.bet = 10; state.round = 1;
+  state.hands = [{ rank: '10', suit: '♠', mods: ['safetyNet'], uid: 1 }, { rank: '6', suit: '♠', mods: [], uid: 2 }];
+  state.shoe = Array.from({ length: 12 }, (_, i) => ({ rank: i === 11 ? 'K' : '3', suit: '♠', mods: [], uid: 100 + i }));
+  state.dealerHand = [{ rank: '9', suit: '♠', mods: [], uid: 5 }, { rank: '7', suit: '♠', mods: [], uid: 6 }];
+  state.dealerShoe = Array.from({ length: 12 }, (_, i) => ({ rank: i === 11 ? '2' : '3', suit: '♠', mods: [], uid: 200 + i }));
+  const _od = openDraft, _nr = nextRound; openDraft = () => {}; nextRound = () => {};
+  hit(); openDraft = _od; nextRound = _nr;
+  return !state.inHand && state.safetyNetSaved && state.hands.length === 3 && state.dealerHand.length === 3 && state.balance === 1010;
+})()`, sandbox));
+check('Safety Net save on double ends the hand (no extra draws)', vm.runInContext(`(() => {
+  state = freshState(); state.upgrades = {}; state.inHand = true; state.canDouble = true;
+  state.balance = 100; state.bet = 10; state.round = 1;
+  state.hands = [{ rank: '10', suit: '♠', mods: ['safetyNet'], uid: 1 }, { rank: '6', suit: '♠', mods: [], uid: 2 }];
+  state.shoe = Array.from({ length: 12 }, (_, i) => ({ rank: i === 11 ? 'K' : '3', suit: '♠', mods: [], uid: 100 + i }));
+  state.dealerHand = [{ rank: '9', suit: '♠', mods: [], uid: 5 }, { rank: '7', suit: '♠', mods: [], uid: 6 }];
+  state.dealerShoe = Array.from({ length: 12 }, (_, i) => ({ rank: i === 11 ? '2' : '3', suit: '♠', mods: [], uid: 200 + i }));
+  const _od = openDraft, _nr = nextRound; openDraft = () => {}; nextRound = () => {};
+  doubleDown(); openDraft = _od; nextRound = _nr;
+  return !state.inHand && state.safetyNetSaved && state.hands.length === 3 && state.balance === 130;
+})()`, sandbox));
+check('Hitting to exactly 21 ends the hand (dealer plays)', vm.runInContext(`(() => {
+  state = freshState(); state.upgrades = {}; state.inHand = true; state.canDouble = true;
+  state.balance = 990; state.bet = 10; state.round = 1;
+  state.hands = [{ rank: '10', suit: '♠', mods: [], uid: 1 }, { rank: '6', suit: '♠', mods: [], uid: 2 }];
+  state.shoe = Array.from({ length: 12 }, (_, i) => ({ rank: i === 11 ? '5' : '3', suit: '♠', mods: [], uid: 100 + i }));
+  state.dealerHand = [{ rank: '9', suit: '♠', mods: [], uid: 5 }, { rank: '7', suit: '♠', mods: [], uid: 6 }];
+  state.dealerShoe = Array.from({ length: 12 }, (_, i) => ({ rank: i === 11 ? '2' : '3', suit: '♠', mods: [], uid: 200 + i }));
+  const _od = openDraft, _nr = nextRound; openDraft = () => {}; nextRound = () => {};
+  hit(); openDraft = _od; nextRound = _nr;
+  return !state.inHand && state.hands.length === 3 && state.balance === 1010;
+})()`, sandbox));
+check('Wild filling to 21 ends the hand', vm.runInContext(`(() => {
+  state = freshState(); state.upgrades = {}; state.inHand = true; state.canDouble = true;
+  state.balance = 990; state.bet = 10; state.round = 1;
+  state.hands = [{ rank: '5', suit: '♠', mods: [], uid: 1 }, { rank: '2', suit: '♠', mods: ['wild'], uid: 2 }];
+  state.shoe = Array.from({ length: 12 }, (_, i) => ({ rank: i === 11 ? '6' : '3', suit: '♠', mods: [], uid: 100 + i }));
+  state.dealerHand = [{ rank: '9', suit: '♠', mods: [], uid: 5 }, { rank: '7', suit: '♠', mods: [], uid: 6 }];
+  state.dealerShoe = Array.from({ length: 12 }, (_, i) => ({ rank: i === 11 ? '2' : '3', suit: '♠', mods: [], uid: 200 + i }));
+  const _od = openDraft, _nr = nextRound; openDraft = () => {}; nextRound = () => {};
+  hit(); openDraft = _od; nextRound = _nr;
+  return !state.inHand && state.hands.length === 3 && handValue(state.hands) === 21;
+})()`, sandbox));
+check('Luck draw leaves the shoe untouched and Peek still shows the top card', withLuck('() => { state.upgrades = { luckyDraw: 1 }; state.hands = [{ rank: "10", suit: "♠", mods: [], uid: 1 }, { rank: "6", suit: "♠", mods: [], uid: 2 }]; state.shoe = Array.from({ length: 12 }, (_, i) => ({ rank: "2", suit: "♠", mods: [], uid: 100 + i })); const c = drawPlayer(); return c.rank === "5" && state.shoe.length === 12 && peekCard("shoe").rank === "2" && state.lastDrawLuck === true; }') === true);
+check('A shoe draw clears the luck flag', withLuck('() => { state.upgrades = { luckyDraw: 1 }; state.hands = [{ rank: "10", suit: "♠", mods: [], uid: 1 }, { rank: "6", suit: "♠", mods: [], uid: 2 }]; state.shoe = Array.from({ length: 12 }, (_, i) => ({ rank: "2", suit: "♠", mods: [], uid: 100 + i })); drawPlayer(); const wasLuck = state.lastDrawLuck; state.upgrades = {}; drawPlayer(); return wasLuck === true && state.lastDrawLuck === false; }') === true);
+check('Luck chance and picked-on-luck note render on their own line, not Peek', vm.runInContext(`(() => {
+  state = freshState(); state.upgrades = { luckyDraw: 1, peek: 1 }; state.inHand = true;
+  state.hands = [{ rank: '10', suit: '♠', mods: [], uid: 1 }, { rank: '6', suit: '♠', mods: [], uid: 2 }];
+  state.shoe = Array.from({ length: 12 }, (_, i) => ({ rank: '2', suit: '♠', mods: [], uid: 100 + i }));
+  state.lastDrawLuck = true;
+  render();
+  return document.getElementById('playerLuck').innerHTML.includes('15% chance') &&
+    document.getElementById('playerLuck').innerHTML.includes('Last card was picked on luck') &&
+    !document.getElementById('playerPeek').innerHTML.includes('chance');
+})()`, sandbox));
+check('Hit and Double are disabled on a 21', vm.runInContext(`(() => {
+  state = freshState(); state.inHand = true; state.canDouble = true; state.balance = 1000; state.bet = 10;
+  state.hands = [{ rank: '10', suit: '♠', mods: [], uid: 1 }, { rank: '6', suit: '♠', mods: [], uid: 2 }, { rank: '5', suit: '♠', mods: [], uid: 3 }];
+  render();
+  return document.getElementById('hitBtn').disabled === true && document.getElementById('doubleBtn').disabled === true;
+})()`, sandbox));
+check('Hit stays enabled below 21', vm.runInContext(`(() => {
+  state = freshState(); state.inHand = true; state.canDouble = true; state.balance = 1000; state.bet = 10;
+  state.hands = [{ rank: '10', suit: '♠', mods: [], uid: 1 }, { rank: '6', suit: '♠', mods: [], uid: 2 }, { rank: '4', suit: '♠', mods: [], uid: 3 }];
+  render();
+  return document.getElementById('hitBtn').disabled === false;
+})()`, sandbox));
 check('Lucky Draw is a rare upgrade at $300', g('(() => { const u = upgradeById("luckyDraw"); return u.tier === "rare" && u.price === 300 && u.max === 3; })()'));
 check('Lucky is a rare mod', g('(() => { const m = modById("lucky"); return m.tier === "rare" && m.applies(); })()'));
 setHand([C('2', '♠', ['hex'])]); setDealer([C('10'), C('7')]);
