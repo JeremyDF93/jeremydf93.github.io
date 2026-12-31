@@ -51,18 +51,15 @@ const MODS = [
       hand.forEach((o, j) => { if (j !== i) m = Math.max(m, baseValue(o.rank)); });
       return `→ ${m} (highest card) — face value if it would bust`;
     } },
-  { id: 'magnet', name: 'Magnet', tier: 'rare', desc: 'When drawn, immediately draw one extra card for free — no Hit needed.',
+  { id: 'gilded', name: 'Gilded', tier: 'common', desc: 'On a win, +50% of the pot as a bonus.',
     applies: () => true,
-    preview: () => 'Draws an extra card when drawn' },
-  { id: 'gilded', name: 'Gilded', tier: 'common', desc: 'On a win, +25% of the pot as a bonus.',
+    preview: () => '+50% of pot on win' },
+  { id: 'vampire', name: 'Vampire', tier: 'common', desc: 'When the dealer busts, +50% of the pot as a bonus.',
     applies: () => true,
-    preview: () => '+25% of pot on win' },
-  { id: 'vampire', name: 'Vampire', tier: 'common', desc: 'When the dealer busts, +25% of the pot as a bonus.',
+    preview: () => '+50% of pot on dealer bust' },
+  { id: 'joker', name: 'Joker', tier: 'rare', desc: 'Value 0. If you win with exactly 21, +100% of the pot.',
     applies: () => true,
-    preview: () => '+25% of pot on dealer bust' },
-  { id: 'joker', name: 'Joker', tier: 'rare', desc: 'Value 0. If you win with exactly 21, +50% of the pot.',
-    applies: () => true,
-    preview: () => '0, +50% of pot on 21' },
+    preview: () => '0, +100% of pot on 21' },
 ];
 
 function modById(id) { return MODS.find(m => m.id === id); }
@@ -98,8 +95,8 @@ const UPGRADES = [
     desc: 'Recover 25% of your bet when you lose.',
     stack: '+25% per level (max 100%).' },
   { id: 'bold', name: 'Bold', tier: 'common', price: 150,
-    desc: 'Double-down wins pay +25% of the pot bonus.',
-    stack: '+25% of pot per level.' },
+    desc: 'Double-down wins pay +50% of the pot bonus.',
+    stack: '+50% of pot per level.' },
 ];
 
 function upgradeById(id) { return UPGRADES.find(u => u.id === id); }

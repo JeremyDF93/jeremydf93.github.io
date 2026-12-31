@@ -39,15 +39,9 @@ function drawFrom(deck, shoeKey) {
   return state[shoeKey].pop();
 }
 
-function drawPlayer(depth = 0, initial = false) {
+function drawPlayer() {
   const card = drawFrom(state.deck, 'shoe');
   state.hands.push(card);
-  if (!initial && card.mods.includes('magnet') && depth < 5) {
-    state.triggered.add(card.uid);
-    state.message = `🧲 Magnet! ${cardLabel(card)} drew an extra card for free.`;
-    log(`🧲 Magnet! ${cardLabel(card)} drew an extra card for free.`);
-    drawPlayer(depth + 1);
-  }
   refreshTriggered();
   return card;
 }
@@ -165,32 +159,32 @@ function potText() {
   let total = base;
   const gilded = countMod(state.hands, 'gilded');
   if (gilded) {
-    const raw = base * 0.25 * gilded;
+    const raw = base * 0.5 * gilded;
     const bonus = Math.round(raw);
     total += bonus;
-    parts.push(`Gilded ×${gilded} +25% of pot $${base} = +$${bonus}${raw !== bonus ? ` (rounded from $${raw.toFixed(2)})` : ''}`);
+    parts.push(`Gilded ×${gilded} +50% of pot $${base} = +$${bonus}${raw !== bonus ? ` (rounded from $${raw.toFixed(2)})` : ''}`);
   }
   if (handValue(state.hands) === 21) {
     const jokers = countMod(state.hands, 'joker');
     if (jokers) {
-      const raw = base * 0.5 * jokers;
+      const raw = base * 1.0 * jokers;
       const bonus = Math.round(raw);
       total += bonus;
-      parts.push(`Joker ×${jokers} (at 21) +50% of pot $${base} = +$${bonus}${raw !== bonus ? ` (rounded from $${raw.toFixed(2)})` : ''}`);
+      parts.push(`Joker ×${jokers} (at 21) +100% of pot $${base} = +$${bonus}${raw !== bonus ? ` (rounded from $${raw.toFixed(2)})` : ''}`);
     }
   }
   if (state.doubled && level('bold')) {
-    const raw = base * 0.25 * level('bold');
+    const raw = base * 0.5 * level('bold');
     const bonus = Math.round(raw);
     total += bonus;
-    parts.push(`Bold Lv${level('bold')} +25% of pot $${base} = +$${bonus}${raw !== bonus ? ` (rounded from $${raw.toFixed(2)})` : ''}`);
+    parts.push(`Bold Lv${level('bold')} +50% of pot $${base} = +$${bonus}${raw !== bonus ? ` (rounded from $${raw.toFixed(2)})` : ''}`);
   }
   let text = `Pot: $${total} (${parts.join(' · ')})`;
   const vamp = countMod(state.hands, 'vampire');
   if (vamp) {
-    const raw = base * 0.25 * vamp;
+    const raw = base * 0.5 * vamp;
     const bonus = Math.round(raw);
-    text += ` · if dealer busts: Vampire ×${vamp} +25% of pot $${base} = +$${bonus}${raw !== bonus ? ` (rounded from $${raw.toFixed(2)})` : ''} → $${total + bonus}`;
+    text += ` · if dealer busts: Vampire ×${vamp} +50% of pot $${base} = +$${bonus}${raw !== bonus ? ` (rounded from $${raw.toFixed(2)})` : ''} → $${total + bonus}`;
   }
   return text;
 }
@@ -233,13 +227,13 @@ function deal() {
   drawDealer();
   drawDealer();
 
-  // Initial deal: exactly two cards, no Magnet chains. If modifiers bust
-  // the opening pair, re-deal so the player always gets a decision.
+  // Initial deal: exactly two cards. If modifiers bust the opening pair,
+  // re-deal so the player always gets a decision.
   let attempts = 0;
   do {
     state.hands = [];
-    drawPlayer(0, true);
-    drawPlayer(0, true);
+    drawPlayer();
+    drawPlayer();
     if (tryBombSave()) state.message = 'Bomb absorbed the bust!';
     attempts++;
   } while (handValue(state.hands) > 21 && attempts < 5);
@@ -368,7 +362,7 @@ function resolve(outcome) {
     const basePot = payout;
     const gilded = countMod(state.hands, 'gilded');
     if (gilded) {
-      const bonus = Math.round(basePot * 0.25 * gilded);
+      const bonus = Math.round(basePot * 0.5 * gilded);
       payout += bonus;
       notes.push(`Gilded +$${bonus}`);
       state.hands.forEach(c => { if (c.mods.includes('gilded')) state.triggered.add(c.uid); });
@@ -376,7 +370,7 @@ function resolve(outcome) {
     if (dv > 21) {
       const vamp = countMod(state.hands, 'vampire');
       if (vamp) {
-        const bonus = Math.round(basePot * 0.25 * vamp);
+        const bonus = Math.round(basePot * 0.5 * vamp);
         payout += bonus;
         notes.push(`Vampire +$${bonus}`);
         state.hands.forEach(c => { if (c.mods.includes('vampire')) state.triggered.add(c.uid); });
@@ -385,14 +379,14 @@ function resolve(outcome) {
     if (pv === 21) {
       const jokers = countMod(state.hands, 'joker');
       if (jokers) {
-        const bonus = Math.round(basePot * 0.5 * jokers);
+        const bonus = Math.round(basePot * 1.0 * jokers);
         payout += bonus;
         notes.push(`Joker +$${bonus}`);
         state.hands.forEach(c => { if (c.mods.includes('joker')) state.triggered.add(c.uid); });
       }
     }
     if (state.doubled && level('bold')) {
-      const bonus = Math.round(basePot * 0.25 * level('bold'));
+      const bonus = Math.round(basePot * 0.5 * level('bold'));
       payout += bonus;
       notes.push(`Bold +$${bonus}`);
     }
