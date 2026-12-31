@@ -46,7 +46,11 @@ function setDealer(cards) {
 function dealerValue() { return g('dealerHandValue(state.dealerHand)'); }
 function dealerSoft() { return g('dealerIsSoft(state.dealerHand)'); }
 function playDealer() {
-  vm.runInContext(`state.inHand = true; state.bet = 10; state.balance = 1000; state.round = 1; state.upgrades = {}; state.dealerRevealed = true;`, sandbox);
+  // Reset the dealer shoe to a known order so draw counts are deterministic:
+  // the last element is drawn first. The first draw is a 2 (safe), the
+  // second is a K (busts from 16+), so a double-draw on 16 ends at 4 cards
+  // and a single draw on 15 ends at 3 cards.
+  vm.runInContext(`state.inHand = true; state.bet = 10; state.balance = 1000; state.round = 1; state.upgrades = {}; state.dealerRevealed = true; state.poisonDrawn = false; state.doubled = false; state.dealerShoe = Array.from({ length: 12 }, (_, i) => ({ rank: i === 11 ? '2' : i === 10 ? 'K' : '3', suit: '♠', mods: [], uid: 9000 + i }));`, sandbox);
   vm.runInContext('dealerPlay()', sandbox);
   return { value: dealerValue(), cards: g('state.dealerHand.length'), inHand: g('state.inHand') };
 }
@@ -85,10 +89,10 @@ check('Snare: face cards unchanged (K+9 = 19)', dealerValue() === 19);
 setHand([C('2', '♠', ['aceUp', 'aceLow'])]); setDealer([C('A'), C('9')]);
 check('Ace Up + Ace Low: ace = 1 (first trap wins)', dealerValue() === 10);
 setHand([C('2', '♠', ['crimson'])]); setDealer([C('4', '♥'), C('8', '♠'), C('7', '♦')]);
-check('Crimson: 4♥+8♠+7♦ = 5+8+8 = 21', dealerValue() === 21);
-check('Crimson: dealerMath shows trap values', g('dealerMath(state.dealerHand, false)') === '4♥ (5) + 8♠ (8) + 7♦ (8) = 21');
+check('Crimson: 4♥+8♠+7♦ = 2+8+5 = 15', dealerValue() === 15);
+check('Crimson: dealerMath shows trap values', g('dealerMath(state.dealerHand, false)') === '4♥ (2) + 8♠ (8) + 7♦ (5) = 15');
 setHand([C('2', '♠', ['crimson'])]); setDealer([C('9', '♥'), C('K', '♦')]);
-check('Crimson: red face card capped at 11 (9♥+K♦ = 10+11 = 21)', dealerValue() === 21);
+check('Crimson: red face card counts 1 (9♥+K♦ = 7+1 = 8)', dealerValue() === 8);
 setHand([C('2', '♠', ['crimson', 'null'])]); setDealer([C('K', '♥'), C('9')]);
 check('Crimson + Null: face trap wins over Crimson (K♥+9 = 1+9 = 10)', dealerValue() === 10);
 setHand([C('2', '♠', ['crimson'])]); setDealer([C('A', '♥'), C('9')]);
@@ -98,24 +102,42 @@ check('dealerMath shows Royal trap values', g('dealerMath(state.dealerHand, fals
 setHand([C('2', '♠', ['aceUp'])]); setDealer([C('A'), C('10')]);
 check('dealerMath shows Ace Up bust', g('dealerMath(state.dealerHand, false)') === 'A♠ (12) + 10♠ (10) = 22');
 setHand([C('2', '♠', ['crimson'])]); setDealer([C('4', '♥'), C('8', '♠')]);
-check('dealerMath hides hole card', g('dealerMath(state.dealerHand, true)') === '4♥ (5) + 🂠 (?) = ?');
+check('dealerMath hides hole card', g('dealerMath(state.dealerHand, true)') === '4♥ (2) + 🂠 (?) = ?');
 check('Crimson is a dealer trap', g('TRAP_MODS.includes("crimson")'));
 check('Crimson no longer changes player card values', g('handValue([{rank:"4",suit:"♥",mods:["crimson"],uid:1}])') === 4);
 
 // --- Dealer play rules ---
 setHand([C('2', '♠', ['feather'])]); setDealer([C('10'), C('7')]);
 let r = playDealer();
-check('Feather: stands on hard 17', r.value === 17 && r.cards === 2 && r.inHand === false);
+check('Feather: stands on hard 17 (no low card)', r.value === 17 && r.cards === 2 && r.inHand === false);
+setHand([C('2', '♠', ['feather'])]); setDealer([C('10'), C('6')]);
+r = playDealer();
+check('Feather: stands on 16 with a low card', r.value === 16 && r.cards === 2);
+setHand([C('2', '♠', ['feather'])]); setDealer([C('9'), C('7')]);
+r = playDealer();
+check('Feather: hits 16 without a low card', r.cards > 2);
+setHand([C('2', '♠', ['feather'])]); setDealer([C('10'), C('5'), C('2')]);
+r = playDealer();
+check('Feather: hits hard 17 with a low card', r.cards > 3);
+setHand([C('2', '♠', ['feather'])]); setDealer([C('A'), C('6')]);
+r = playDealer();
+check('Feather: hits soft 17 with a low card', r.cards > 2);
 setHand([C('2', '♠', ['heavy'])]); setDealer([C('A'), C('6')]);
 r = playDealer();
 check('Heavy: hits soft 17', r.cards > 2);
 setHand([C('2', '♠', ['inflate'])]); setDealer([C('10'), C('6')]);
 r = playDealer();
-check('Inflate: hits 16', r.cards > 2);
-vm.runInContext(`state.round = 5;`, sandbox);
+check('Inflate: draws 2 cards when hitting on 16', r.cards >= 4);
+setHand([C('2', '♠', ['inflate'])]); setDealer([C('10'), C('5')]);
 r = playDealer();
-check('Inflate: hits 16 even on boss rounds', r.cards > 2);
-vm.runInContext(`state.round = 1;`, sandbox);
+check('Inflate: draws 1 card when hitting on 15', r.cards === 3);
+check('No boss rounds: dealer stands on hard 17 on round 5', (() => {
+  vm.runInContext(`state.round = 5;`, sandbox);
+  setHand([C('2', '♠')]); setDealer([C('10'), C('7')]);
+  const rr = playDealer();
+  vm.runInContext(`state.round = 1;`, sandbox);
+  return rr.value === 17 && rr.cards === 2;
+})());
 setHand([C('2', '♠', ['poison'])]); setDealer([C('10'), C('7')]);
 r = playDealer();
 check('Poison: forces one extra card on a stand (17 -> 3 cards)', r.cards === 3);
@@ -125,6 +147,43 @@ check('Deflate: stands on 16', r.value === 16 && r.cards === 2);
 setHand([C('2', '♠', ['double'])]); setDealer([C('10'), C('5')]);
 r = playDealer();
 check('Double: draws 2 per hit (15 -> 4 cards)', r.cards === 4);
+
+// --- Draw luck ---
+// Force the luck roll to always succeed (Math.random() < chance) by
+// stubbing Math.random to 0, then restore it.
+function withLuck(fn) {
+  return vm.runInContext(`(() => { const _r = Math.random; Math.random = () => 0; try { return (${fn})(); } finally { Math.random = _r; } })()`, sandbox);
+}
+check('Lucky Draw Lv1: chance is 15%', g('(() => { state.upgrades = { luckyDraw: 1 }; return luckChance(); })()') === 0.15);
+check('Lucky mod in hand adds 15%', g('(() => { state.upgrades = {}; state.hands = [{ rank: "2", suit: "♠", mods: ["lucky"], uid: 1 }]; return luckChance(); })()') === 0.15);
+check('No luck sources: chance is 0', g('(() => { state.upgrades = {}; state.hands = []; return luckChance(); })()') === 0);
+check('Lucky Draw Lv3 + Lucky mod: chance is 60%', g('(() => { state.upgrades = { luckyDraw: 3 }; state.hands = [{ rank: "2", suit: "♠", mods: ["lucky"], uid: 1 }]; return luckChance(); })()') === 0.6);
+check('luckCard: 10 + 6 needs a 5', withLuck('() => luckCard([{ rank: "10", suit: "♠", mods: [], uid: 1 }, { rank: "6", suit: "♠", mods: [], uid: 2 }], handValue).rank') === '5');
+check('luckCard: 10 + 10 needs an ace', withLuck('() => luckCard([{ rank: "10", suit: "♠", mods: [], uid: 1 }, { rank: "10", suit: "♠", mods: [], uid: 2 }], handValue).rank') === 'A');
+check('luckCard: 10 + 9 needs a 2', withLuck('() => luckCard([{ rank: "10", suit: "♠", mods: [], uid: 1 }, { rank: "9", suit: "♠", mods: [], uid: 2 }], handValue).rank') === '2');
+check('luckCard: no luck source returns null', g('(() => { state.upgrades = {}; state.hands = []; return luckCard([{ rank: "10", suit: "♠", mods: [], uid: 1 }], handValue); })()') === null);
+check('luckCard: bust hand returns null', g('(() => { state.upgrades = { luckyDraw: 3 }; return luckCard([{ rank: "10", suit: "♠", mods: [], uid: 1 }, { rank: "10", suit: "♠", mods: [], uid: 2 }, { rank: "5", suit: "♠", mods: [], uid: 3 }], handValue); })()') === null);
+check('luckCard: 21 already returns null', g('(() => { state.upgrades = { luckyDraw: 3 }; return luckCard([{ rank: "10", suit: "♠", mods: [], uid: 1 }, { rank: "A", suit: "♠", mods: [], uid: 2 }], handValue); })()') === null);
+check('drawPlayer: luck makes exactly 21', withLuck('() => { state.upgrades = { luckyDraw: 1 }; state.hands = [{ rank: "10", suit: "♠", mods: [], uid: 1 }, { rank: "6", suit: "♠", mods: [], uid: 2 }]; state.shoe = [{ rank: "2", suit: "♠", mods: [], uid: 3 }]; const c = drawPlayer(); return handValue(state.hands) === 21 && c.rank === "5"; }') === true);
+check('drawPlayer: no luck source draws from the shoe', g('(() => { state.upgrades = {}; state.hands = [{ rank: "10", suit: "♠", mods: [], uid: 1 }]; state.shoe = Array.from({ length: 12 }, (_, i) => ({ rank: "2", suit: "♠", mods: [], uid: 100 + i })); const c = drawPlayer(); return c.rank === "2" && state.shoe.length === 11; })()') === true);
+check('drawDealer: luck is player-only, dealer draws from the shoe', withLuck('() => { state.upgrades = { luckyDraw: 1 }; state.dealerHand = [{ rank: "10", suit: "♠", mods: [], uid: 1 }, { rank: "6", suit: "♠", mods: [], uid: 2 }]; state.dealerFirstDrawn = true; state.dealerShoe = Array.from({ length: 12 }, (_, i) => ({ rank: i === 11 ? "2" : "3", suit: "♠", mods: [], uid: 100 + i })); const c = drawDealer(); return c.rank === "2" && dealerHandValue(state.dealerHand) === 18; }') === true);
+check('Double Trouble: second card only when the first leaves 16 or below', vm.runInContext(`(() => {
+  const run = (first, second) => {
+    state = freshState(); state.upgrades.doubleTrouble = 1;
+    state.inHand = true; state.canDouble = true; state.balance = 100; state.bet = 10;
+    state.hands = [{ rank: '10', suit: '♠', mods: [], uid: 1 }, { rank: '5', suit: '♠', mods: [], uid: 2 }];
+    // Shoe pops from the end: first draw is the first arg, second is the second arg.
+    // Keep >= 10 cards so drawFrom does not reshuffle.
+    state.shoe = Array.from({ length: 12 }, (_, i) => ({ rank: i === 11 ? first : i === 10 ? second : '3', suit: '♠', mods: [], uid: 100 + i }));
+    state.dealerHand = [{ rank: '9', suit: '♠', mods: [], uid: 5 }];
+    const orig = openDraft; openDraft = () => {}; const origN = nextRound; nextRound = () => {};
+    doubleDown(); openDraft = orig; nextRound = origN;
+    return state.hands.length;
+  };
+  return run('A', '2') === 4 && run('5', '2') === 3 && run('K', '2') === 3;
+})()`, sandbox));
+check('Lucky Draw is a rare upgrade at $300', g('(() => { const u = upgradeById("luckyDraw"); return u.tier === "rare" && u.price === 300 && u.max === 3; })()'));
+check('Lucky is a rare mod', g('(() => { const m = modById("lucky"); return m.tier === "rare" && m.applies(); })()'));
 setHand([C('2', '♠', ['hex'])]); setDealer([C('10'), C('7')]);
 r = playDealer();
 check('Hex: hits hard 17', r.cards > 2);
@@ -151,14 +210,14 @@ check('TRAP_MODS includes all nine reworked mods',
 check('TRAP_MODS includes curse', trapIds.includes('curse'));
 check('Curse is legendary', g('modById("curse").tier') === 'legendary');
 check('Safety Net is legendary', g('modById("safetyNet").tier') === 'legendary');
-check('Double, Rigged, Hex, Jinx, Snare, Ace Up, Wild, Bomb, Mirror, Chameleon, Joker are epic',
-  ['double', 'rigged', 'hex', 'jinx', 'snare', 'aceUp', 'wild', 'bomb', 'mirror', 'chameleon', 'joker']
+check('Double, Rigged, Hex, Ace Up, Wild, Bomb, Mirror, Chameleon, Joker are epic',
+  ['double', 'rigged', 'hex', 'aceUp', 'wild', 'bomb', 'mirror', 'chameleon', 'joker']
     .every(id => g(`modById("${id}").tier`) === 'epic'));
-check('Heavy, Null, Ace Low, Inflate, Poison, Gilded, Vampire, Marked, Big Spender are rare',
-  ['heavy', 'null', 'aceLow', 'inflate', 'poison', 'gilded', 'vampire', 'marked', 'bigSpender']
+check('Null, Ace Low, Inflate, Poison, Gilded, Vampire, Marked, Big Spender, Jinx, Snare are rare',
+  ['null', 'aceLow', 'inflate', 'poison', 'gilded', 'vampire', 'marked', 'bigSpender', 'jinx', 'snare']
     .every(id => g(`modById("${id}").tier`) === 'rare'));
-check('Feather, Royal, Deflate, Crimson, Lucky 7 are common',
-  ['feather', 'royal', 'deflate', 'crimson', 'lucky7']
+check('Heavy, Feather, Royal, Deflate, Crimson, Lucky 7 are common',
+  ['heavy', 'feather', 'royal', 'deflate', 'crimson', 'lucky7']
     .every(id => g(`modById("${id}").tier`) === 'common'));
 check('All mods use a valid tier',
   g('MODS.every(m => ["common","rare","epic","legendary"].includes(m.tier))'));
@@ -179,8 +238,8 @@ const draftCounts = vm.runInContext(`(() => {
   }
   return counts;
 })()`, sandbox);
-check('Draft weights: common 8, rare 4, epic 2, legendary 1 (feather > heavy > double > curse)',
-  draftCounts.feather > draftCounts.heavy && draftCounts.heavy > draftCounts.double && draftCounts.double > draftCounts.curse);
+check('Draft weights: common 8, rare 4, epic 2, legendary 1 (feather > null > double > curse)',
+  draftCounts.feather > draftCounts.null && draftCounts.null > draftCounts.double && draftCounts.double > draftCounts.curse);
 check('Rare Hunt doubles rare/epic odds (rare share rises)',
   vm.runInContext(`(() => {
     state = freshState();
@@ -215,18 +274,18 @@ check('nextMinBet: 10 -> 11 at base growth', vm.runInContext(`state = freshState
 check('nextMinBet: High Roller slows growth (10 -> 11)', vm.runInContext(`state = freshState(); state.upgrades.highRoller = 1; nextMinBet()`, sandbox) === 11);
 check('nextMinBet: High Stakes speeds growth (10 -> 14)', vm.runInContext(`state = freshState(); state.upgrades.highStakes = 1; nextMinBet()`, sandbox) === 14);
 check('nextRound uses nextMinBet', vm.runInContext(`state = freshState(); state.balance = 1000; nextRound(); state.minBet`, sandbox) === 11);
-check('canAfford: spending down to exactly the next min bet is allowed',
-  vm.runInContext(`state = freshState(); state.balance = 100; canAfford(89)`, sandbox) === true);
-check('canAfford: spending below the next min bet is blocked',
-  vm.runInContext(`state = freshState(); state.balance = 100; canAfford(90)`, sandbox) === false);
+check('canAfford: spending down to exactly 2x the next min bet is allowed',
+  vm.runInContext(`state = freshState(); state.balance = 100; canAfford(78)`, sandbox) === true);
+check('canAfford: spending below 2x the next min bet is blocked',
+  vm.runInContext(`state = freshState(); state.balance = 100; canAfford(79)`, sandbox) === false);
 check('buyDraftUpgrade blocked when it would break the reserve',
-  vm.runInContext(`state = freshState(); state.draftOpen = true; state.draftBought = false; state.draftUpgrade = upgradeById('goldRush'); state.balance = 310; buyDraftUpgrade(); state.balance`, sandbox) === 310);
+  vm.runInContext(`state = freshState(); state.draftOpen = true; state.draftBought = false; state.draftUpgrade = upgradeById('goldRush'); state.balance = 321; buyDraftUpgrade(); state.balance`, sandbox) === 321);
 check('buyDraftUpgrade allowed when the reserve survives',
-  vm.runInContext(`state = freshState(); state.draftOpen = true; state.draftBought = false; state.draftUpgrade = upgradeById('goldRush'); state.balance = 312; buyDraftUpgrade(); state.balance`, sandbox) === 12);
+  vm.runInContext(`state = freshState(); state.draftOpen = true; state.draftBought = false; state.draftUpgrade = upgradeById('goldRush'); state.balance = 322; buyDraftUpgrade(); state.balance`, sandbox) === 22);
 check('rerollDraft blocked when it would break the reserve',
-  vm.runInContext(`state = freshState(); state.draftOpen = true; state.balance = 35; state.rerolls = 0; rerollDraft(); state.balance + ':' + state.rerolls`, sandbox) === '35:0');
+  vm.runInContext(`state = freshState(); state.draftOpen = true; state.balance = 46; state.rerolls = 0; rerollDraft(); state.balance + ':' + state.rerolls`, sandbox) === '46:0');
 check('rerollDraft allowed when the reserve survives',
-  vm.runInContext(`state = freshState(); state.draftOpen = true; state.balance = 37; state.rerolls = 0; rerollDraft(); state.balance + ':' + state.rerolls`, sandbox) === '12:1');
+  vm.runInContext(`state = freshState(); state.draftOpen = true; state.balance = 47; state.rerolls = 0; rerollDraft(); state.balance + ':' + state.rerolls`, sandbox) === '22:1');
 
 // --- Draft odds display ---
 check('draftOdds: percentages sum to ~100 and rare > epic > legendary',
@@ -236,6 +295,8 @@ check('draftOdds: no modifiers on a fresh run',
 check('draftOdds: lists active rarity modifiers',
   vm.runInContext(`state = freshState(); state.upgrades.rareHunt = 1; state.upgrades.legendaryLuck = 2; draftOdds().modifiers.join(' ')`, sandbox).includes('Rare Hunt') &&
   vm.runInContext(`state = freshState(); state.upgrades.rareHunt = 1; state.upgrades.legendaryLuck = 2; draftOdds().modifiers.join(' ')`, sandbox).includes('Legendary Luck Lv2'));
+check('renderDraft shows the 2x reserve in the spendable line',
+  vm.runInContext(`state = freshState(); state.balance = 100; state.draftOpen = true; state.draftOptions = []; state.draftUpgrade = null; renderDraft(); document.getElementById('draftBalance').textContent`, sandbox).includes('Spendable: $78'));
 check('renderDraft shows balance and roll odds',
   vm.runInContext(`state = freshState(); state.balance = 500; state.draftOpen = true; state.draftOptions = [{ card: { rank: '5', suit: '♠', mods: [], uid: 1 }, mod: modById('feather') }]; state.draftUpgrade = upgradeById('goldRush'); renderDraft(); document.getElementById('draftBalance').textContent + '|' + document.getElementById('draftOdds').textContent`, sandbox).includes('Balance: $500') &&
   vm.runInContext(`state = freshState(); state.balance = 500; state.draftOpen = true; state.draftOptions = [{ card: { rank: '5', suit: '♠', mods: [], uid: 1 }, mod: modById('feather') }]; state.draftUpgrade = upgradeById('goldRush'); renderDraft(); document.getElementById('draftOdds').textContent`, sandbox).includes('Roll odds:'));
@@ -348,14 +409,35 @@ check('Snare: dealer still hits a face-card 16', r.cards > 2);
 setHand([C('2', '♠', ['snare'])]); setDealer([C('9'), C('7')]);
 r = playDealer();
 check('Snare: dealer still hits a plain 16', r.cards > 2);
+setHand([C('2', '♠', ['snare'])]); setDealer([C('10'), C('6')]);
+r = playDealer();
+check('Snare: dealer hits hard 17 with a 10 (10+6 = 17)', r.cards > 2);
+setHand([C('2', '♠', ['snare'])]); setDealer([C('10'), C('7')]);
+r = playDealer();
+check('Snare: dealer hits hard 18 with a 10 (10+7 = 18)', r.cards > 2);
+setHand([C('2', '♠', ['crimson'])]); setDealer([C('10', '♠'), C('7', '♥')]);
+r = playDealer();
+check('Crimson: dealer hits hard 17 with a red card (10+7 = 17)', r.cards > 2);
+setHand([C('2', '♠', ['crimson'])]); setDealer([C('10', '♠'), C('7', '♠')]);
+r = playDealer();
+check('Crimson: dealer stands on hard 17 without a red card', r.value === 17 && r.cards === 2);
+setHand([C('2', '♠', ['crimson'])]); setDealer([C('10', '♠'), C('8', '♥')]);
+r = playDealer();
+check('Crimson: dealer hits hard 18 with a red card (10+8 = 18)', r.cards > 2);
+setHand([C('2', '♠', ['crimson'])]); setDealer([C('10', '♠'), C('9', '♥')]);
+r = playDealer();
+check('Crimson: dealer hits hard 19 with a red card (10+9 = 19)', r.cards > 2);
 setHand([C('2', '♠', ['jinx'])]); setDealer([C('10'), C('7')]);
 r = playDealer();
 check('Jinx: dealer hits hard 17 (10s = 1, so 10+7 = 8)', r.cards > 2);
+setHand([C('2', '♠', ['jinx'])]); setDealer([C('10'), C('8'), C('9')]);
+r = playDealer();
+check('Jinx: dealer hits hard 18 (10+8+9 = 18)', r.cards > 3);
 check('Joker: value 10, drops to 1 when 10 would bust',
   vm.runInContext(`handValue([{rank:'5',suit:'♠',mods:['joker'],uid:1},{rank:'10',suit:'♥',mods:[],uid:2}])`, sandbox) === 20 &&
   vm.runInContext(`handValue([{rank:'5',suit:'♠',mods:['joker'],uid:1},{rank:'10',suit:'♥',mods:[],uid:2},{rank:'9',suit:'♦',mods:[],uid:3}])`, sandbox) === 20);
 check('Joker desc says 10, or 1 if 10 would bust', g('modById("joker").desc').includes('10, or 1 if 10 would bust'));
-check('Null is rare, Snare is epic', g('modById("null").tier') === 'rare' && g('modById("snare").tier') === 'epic');
+check('Null and Snare are rare', g('modById("null").tier') === 'rare' && g('modById("snare").tier') === 'rare');
 check('Base min-bet growth is 1.10', g('freshState().minGrowth') === 1.10);
 
 // --- Duplicate-card reworks: Vampire, Joker, Marked, Big Spender ---
@@ -393,9 +475,9 @@ check('Post-win draft buy leaves the reserve intact and nextRound survives',
     state.draftUpgrade = upgradeById('goldRush'); // $300 rare
     buyDraftUpgrade(); // blocked: 110 - 300 < 11
     const blocked = state.balance === 110;
-    state.balance = 311; buyDraftUpgrade(); // 311 - 300 = 11 = nextMinBet
-    const bought = state.balance === 11 && state.upgrades.goldRush === 1;
-    nextRound(); // minBet 11, balance 11 -> survives
+    state.balance = 322; buyDraftUpgrade(); // 322 - 300 = 22 = 2x nextMinBet
+    const bought = state.balance === 22 && state.upgrades.goldRush === 1;
+    nextRound(); // minBet 11, balance 22 -> survives
     return blocked && bought && !state.gameOver && state.minBet === 11;
   })()`, sandbox));
 check('Post-loss draft buy is blocked by the reserve',
@@ -403,8 +485,8 @@ check('Post-loss draft buy is blocked by the reserve',
     state = freshState(); state.balance = 90; // lost a $10 hand
     state.draftOpen = true; state.draftBought = false;
     state.draftUpgrade = upgradeById('goldRush');
-    buyDraftUpgrade(); // blocked: 90 - 300 < 11
-    return state.balance === 90 && !canAfford(80) && canAfford(79);
+    buyDraftUpgrade(); // blocked: 90 - 300 < 2x nextMinBet
+    return state.balance === 90 && !canAfford(69) && canAfford(68);
   })()`, sandbox));
 check('Interest: $1 per $100 held, capped at $5',
   vm.runInContext(`(() => {
@@ -479,11 +561,11 @@ check('Buying an upgrade after picking a card closes the draft',
 
 // --- Rarity-colored modified cards and draft target visibility ---
 check('cardTier picks the highest rarity among a card\'s mods',
-  vm.runInContext(`cardTier({ mods: ['feather', 'curse'] }) === 'legendary' && cardTier({ mods: ['feather', 'heavy'] }) === 'rare' && cardTier({ mods: [] }) === null`, sandbox));
+  vm.runInContext(`cardTier({ mods: ['feather', 'curse'] }) === 'legendary' && cardTier({ mods: ['feather', 'null'] }) === 'rare' && cardTier({ mods: [] }) === null`, sandbox));
 check('cardEl colors modified cards by mod rarity, not gold',
   vm.runInContext(`(() => {
     const mk = mods => cardEl({ rank: '5', suit: '♠', mods, uid: 1 }, false, [{ rank: '5', suit: '♠', mods, uid: 1 }], 0).className;
-    return mk(['feather']).includes('modified common') && mk(['heavy']).includes('modified rare') &&
+    return mk(['feather']).includes('modified common') && mk(['null']).includes('modified rare') &&
       mk(['hex']).includes('modified epic') && mk(['curse']).includes('modified legendary') &&
       mk(['feather', 'curse']).includes('modified legendary') && mk([]) === 'card';
   })()`, sandbox));
@@ -493,7 +575,7 @@ check('Deck list minis carry the same rarity tier class',
     const orig = document.createElement;
     document.createElement = () => { const el = orig(); seen.push(el); return el; };
     state = freshState();
-    state.deck = [{ rank: '5', suit: '♠', mods: ['heavy'], uid: 1 }, { rank: '9', suit: '♥', mods: ['curse'], uid: 2 }, { rank: '2', suit: '♣', mods: [], uid: 3 }];
+    state.deck = [{ rank: '5', suit: '♠', mods: ['null'], uid: 1 }, { rank: '9', suit: '♥', mods: ['curse'], uid: 2 }, { rank: '2', suit: '♣', mods: [], uid: 3 }];
     state.played = new Set();
     render();
     document.createElement = orig;
@@ -527,7 +609,7 @@ check('Played deck minis get the played class (X marker) without losing their ti
     const orig = document.createElement;
     document.createElement = () => { const el = orig(); seen.push(el); return el; };
     state = freshState();
-    state.deck = [{ rank: '5', suit: '♠', mods: ['heavy'], uid: 1 }, { rank: '9', suit: '♥', mods: [], uid: 2 }];
+    state.deck = [{ rank: '5', suit: '♠', mods: ['null'], uid: 1 }, { rank: '9', suit: '♥', mods: [], uid: 2 }];
     state.played = new Set([1]);
     render();
     document.createElement = orig;

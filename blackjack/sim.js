@@ -102,6 +102,7 @@ function capture(before, stats) {
   if (after.wins === before.wins && after.losses === before.losses && after.pushes === before.pushes) return;
   stats.hands++;
   stats.balanceDelta += after.balance - before.balance;
+  stats.balanceDeltaSq += (after.balance - before.balance) ** 2;
   stats.playerCards += after.playerCards;
   stats.dealerCards += after.dealerCards;
   if (after.wins > before.wins) {
@@ -131,7 +132,7 @@ function capture(before, stats) {
   if (after.bj) stats.blackjackAll++;
 }
 function newStats() {
-  return { hands: 0, wins: 0, losses: 0, pushes: 0, balanceDelta: 0,
+  return { hands: 0, wins: 0, losses: 0, pushes: 0, balanceDelta: 0, balanceDeltaSq: 0,
     playerCards: 0, dealerCards: 0, blackjack: 0, dealerBusts: 0, handTypes: 0,
     bonusHands: 0, bombSaves: 0, safetyNetSaves: 0, curseHands: 0,
     lossBust: 0, lossDealerBJ: 0, lossDealerHigher: 0,
@@ -139,6 +140,10 @@ function newStats() {
     bombSavesAll: 0, safetyNetSavesAll: 0, curseHandsAll: 0, blackjackAll: 0 };
 }
 function pct(n, d) { return d ? (100 * n / d).toFixed(1) : '0.0'; }
+function stdDev(s) {
+  const mean = s.balanceDelta / s.hands;
+  return Math.sqrt(Math.max(0, s.balanceDeltaSq / s.hands - mean * mean));
+}
 function dopamine(s) {
   return s.blackjackAll + s.dealerBustsAll + s.handTypesAll + s.bonusHandsAll +
     s.bombSavesAll + s.safetyNetSavesAll + s.curseHandsAll;
@@ -154,8 +159,45 @@ function runIsolation(modId, hands, seed) {
   run('state.shoe = shuffle([...state.deck]); state.dealerShoe = shuffle(standardDeck());');
   const stats = newStats();
   for (let h = 0; h < hands; h++) {
-    // Advance the round so every 5th hand is a boss round (Feather/Inflate
-    // only matter there); the economy is reset each hand anyway.
+    run('state.round = ' + (h + 1) + '; state.minBet = 10; state.balance = 50;');
+    const before = snapshot();
+    playHand();
+    capture(before, stats);
+    closeDraft();
+  }
+  return stats;
+}
+
+// --- 1b. Upgrade isolation: one upgrade at max level, plain deck ---
+// Measures cost vs. reward: EV gain per $ spent (price × max), and risk
+// (std dev of per-hand balance change). Draft-only upgrades (rarity
+// boosts, reroll discounts) have no in-hand effect, so they are skipped.
+function runUpgradeIsolation(upgradeId, hands, seed) {
+  reseed(seed);
+  run(`state = freshState(); state.balance = 50; state.minBet = 10; state.minGrowth = 1; state.deck = standardDeck(); state.upgrades = { ${JSON.stringify(upgradeId)}: upgradeById(${JSON.stringify(upgradeId)}).max };`);
+  run('state.shoe = shuffle([...state.deck]); state.dealerShoe = shuffle(standardDeck());');
+  const stats = newStats();
+  for (let h = 0; h < hands; h++) {
+    run('state.round = ' + (h + 1) + '; state.minBet = 10; state.balance = 50;');
+    const before = snapshot();
+    playHand();
+    capture(before, stats);
+    closeDraft();
+  }
+  return stats;
+}
+
+// --- 1c. Combo isolation: one mod on every eligible card + one upgrade
+// at max level. Tests whether mods and upgrades amplify each other. ---
+function runComboIsolation(modId, upgradeId, hands, seed) {
+  reseed(seed);
+  run(`state = freshState(); state.balance = 50; state.minBet = 10; state.minGrowth = 1; state.deck = standardDeck(); state.upgrades = { ${JSON.stringify(upgradeId)}: upgradeById(${JSON.stringify(upgradeId)}).max };`);
+  if (modId) {
+    run(`const m = modById(${JSON.stringify(modId)}); state.deck.forEach(c => { if (m.applies(c)) c.mods.push(${JSON.stringify(modId)}); });`);
+  }
+  run('state.shoe = shuffle([...state.deck]); state.dealerShoe = shuffle(standardDeck());');
+  const stats = newStats();
+  for (let h = 0; h < hands; h++) {
     run('state.round = ' + (h + 1) + '; state.minBet = 10; state.balance = 50;');
     const before = snapshot();
     playHand();
@@ -242,6 +284,50 @@ for (const r of rows) {
     pad('$' + ev.toFixed(2), 9) + pad(dop.toFixed(1), 8) + verdict + (dop >= 20 ? ' · SPICY' : ''));
 }
 
+// --- Interaction: upgrades at max level, plain deck (cost vs. reward) ---
+console.log('\nUpgrades at max level (plain deck, cost vs. reward):');
+console.log(pad('Upgrade', 20) + pad('Tier', 10) + pad('Cost', 8) + pad('Win%', 8) + pad('Δpp', 7) + pad('EV/hand', 9) + pad('EV/$', 8) + pad('StdDev', 8) + 'Verdict');
+const upgradeRows = [];
+for (const u of g('UPGRADES')) {
+  if (['rareHunt', 'legendaryLuck', 'trapDealer', 'luckyCharm', 'goldRush'].includes(u.id)) continue; // draft-only
+  const s = runUpgradeIsolation(u.id, HANDS, SEED);
+  const win = 100 * s.wins / s.hands;
+  const ev = s.balanceDelta / s.hands;
+  const cost = u.price * u.max;
+  const evPerDollar = (ev - baseEV) / cost;
+  const verdict = ev - baseEV >= 2 ? 'STRONG' : ev - baseEV <= -1 ? 'WEAK' : 'NEUTRAL';
+  upgradeRows.push({ id: u.id, name: u.name, tier: u.tier, price: u.price, max: u.max, cost, stats: s, evPerDollar });
+  console.log(pad(u.name, 20) + pad(u.tier, 10) + pad('$' + cost, 8) + pad(win.toFixed(1), 8) + pad((win - baseWin >= 0 ? '+' : '') + (win - baseWin).toFixed(1), 7) +
+    pad('$' + ev.toFixed(2), 9) + pad(evPerDollar.toFixed(4), 8) + pad('$' + stdDev(s).toFixed(1), 8) + verdict);
+}
+
+// --- Interaction: mod × upgrade combos (synergy check) ---
+// Each combo is compared against the mod alone and the upgrade alone:
+// synergy = combo EV − (mod EV + upgrade EV − baseline EV).
+console.log('\nCombos (mod on every card + upgrade at max):');
+console.log(pad('Combo', 34) + pad('Win%', 8) + pad('Δpp', 7) + pad('EV/hand', 9) + pad('Synergy', 9) + 'Verdict');
+const comboRows = [];
+const combos = [
+  ['curse', 'dealerNemesis'], ['curse', 'highStakes'], ['vampire', 'dealerNemesis'],
+  ['vampire', 'highStakes'], ['lucky', 'luckyDraw'], ['lucky', 'peek'],
+  ['wild', 'peek'], ['bomb', 'peek'], ['heavy', 'steadyHand'], ['null', 'steadyHand'],
+  ['feather', 'steadyHand'], ['inflate', 'steadyHand'], ['double', 'doubleTrouble'],
+  ['bigSpender', 'bold'], ['gilded', 'highStakes'], ['marked', 'sharpEye'],
+  ['rigged', 'riggedShoe'], ['poison', 'dealerNemesis'], ['crimson', 'dealerNemesis'],
+];
+const modEV = Object.fromEntries(rows.map(r => [r.id, r.stats.balanceDelta / r.stats.hands]));
+const upEV = Object.fromEntries(upgradeRows.map(r => [r.id, r.stats.balanceDelta / r.stats.hands]));
+for (const [modId, upId] of combos) {
+  const s = runComboIsolation(modId, upId, HANDS, SEED);
+  const win = 100 * s.wins / s.hands;
+  const ev = s.balanceDelta / s.hands;
+  const synergy = ev - (modEV[modId] + upEV[upId] - baseEV);
+  const verdict = synergy >= 1 ? 'SYNERGY' : synergy <= -1 ? 'CLASH' : 'ADDITIVE';
+  comboRows.push({ mod: modId, upgrade: upId, stats: s, synergy });
+  console.log(pad(modId + ' + ' + upId, 34) + pad(win.toFixed(1), 8) + pad((win - baseWin >= 0 ? '+' : '') + (win - baseWin).toFixed(1), 7) +
+    pad('$' + ev.toFixed(2), 9) + pad((synergy >= 0 ? '+' : '') + synergy.toFixed(2), 9) + verdict);
+}
+
 const fulls = [];
 for (let i = 0; i < RUNS; i++) fulls.push(runFull(1000 + i, CAP));
 const agg = newStats();
@@ -285,5 +371,7 @@ fs.writeFileSync(__dirname + '/sim-report.json', JSON.stringify({
   handsPerMod: HANDS, fullRuns: RUNS, roundCap: CAP, seed: SEED,
   baseline, mods: rows.map(r => ({ id: r.id, name: r.name, tier: r.tier, stats: r.stats })),
   fullRunsAgg: agg, allPicks, allBuys, strategyAgg,
+  upgrades: upgradeRows.map(r => ({ id: r.id, name: r.name, tier: r.tier, price: r.price, max: r.max, cost: r.cost, stats: r.stats, evPerDollar: r.evPerDollar })),
+  combos: comboRows.map(r => ({ mod: r.mod, upgrade: r.upgrade, stats: r.stats, synergy: r.synergy })),
 }, null, 2));
 console.log('\nReport written to sim-report.json');

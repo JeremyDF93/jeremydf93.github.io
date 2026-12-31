@@ -47,7 +47,33 @@ function drawFrom(deck, shoeKey) {
   return card;
 }
 
+// Draw luck: a chance that a draw becomes the exact card that makes 21.
+// Sources: the Lucky Draw upgrade (always on) and the Lucky mod (while in
+// hand). The luck card comes from outside the shoe, so Peek still shows
+// the true next shoe card — luck only ever replaces a draw, never hides
+// what the shoe holds.
+function luckChance() {
+  let chance = 0.15 * level('luckyDraw');
+  if (hasMod(state.hands, 'lucky')) chance += 0.15;
+  return chance;
+}
+
+function luckCard(hand, valueFn) {
+  const needed = 21 - valueFn(hand);
+  if (needed < 1 || needed > 11) return null;
+  if (Math.random() >= luckChance()) return null;
+  const rank = needed === 11 || needed === 1 ? 'A' : String(needed);
+  return { rank, suit: SUITS[Math.floor(Math.random() * SUITS.length)], mods: [], uid: ++uidCounter };
+}
+
 function drawPlayer() {
+  const lucky = luckCard(state.hands, handValue);
+  if (lucky) {
+    state.hands.push(lucky);
+    log(`🍀 Lucky Draw! ${cardLabel(lucky)} makes exactly 21.`);
+    refreshTriggered();
+    return lucky;
+  }
   const card = drawFrom(state.deck, 'shoe');
   state.hands.push(card);
   refreshTriggered();
@@ -97,12 +123,12 @@ function dealerCardValue(card, traps) {
   if (['J', 'Q', 'K'].includes(card.rank)) {
     if (traps.has('null')) return 1;
     if (traps.has('royal')) return 11;
-    // Crimson: red face cards count +1 (10 -> 11), after the face traps.
-    if (traps.has('crimson') && RED.includes(card.suit)) return 11;
+    // Crimson: red face cards count 1, after the face traps.
+    if (traps.has('crimson') && RED.includes(card.suit)) return 1;
     return 10;
   }
-  // Crimson: red cards count +1 (max 11), after the ace/face traps above.
-  if (traps.has('crimson') && RED.includes(card.suit)) return Math.min(baseValue(card.rank) + 1, 11);
+  // Crimson: red cards count -2 (min 1), after the ace/face traps above.
+  if (traps.has('crimson') && RED.includes(card.suit)) return Math.max(baseValue(card.rank) - 2, 1);
   return baseValue(card.rank);
 }
 
@@ -247,6 +273,11 @@ function peekHtml(card, label) {
   return `👁 ${label}: <b>${cardLabel(card)}</b>${modText}${preview}`;
 }
 
+function luckNote() {
+  const chance = luckChance();
+  return chance > 0 ? `<span class="peek">🍀 ${Math.round(chance * 100)}% chance to draw the card that makes 21</span>` : '';
+}
+
 function peekCard(shoeKey) {
   const shoe = state[shoeKey];
   // drawFrom pops from the end; below 10 cards the shoe reshuffles, so the
@@ -373,7 +404,7 @@ function deal() {
   state.dealerRevealed = false;
   state.dealerFirstDrawn = false;
   state.poisonDrawn = false;
-  state.message = isBossRound() ? '⚠ BOSS ROUND — the dealer hits 17 and stands on 16.' : 'Your move.';
+  state.message = 'Your move.';
 
   // Deal the player first: dealer traps (Rigged, Curse, …) only apply once
   // the player's hand is known, so the dealer's cards must come after.
@@ -451,8 +482,8 @@ function doubleDown() {
   state.bet *= 2;
   state.doubled = true;
   state.canDouble = false;
-  const draws = level('doubleTrouble') >= 1 ? 2 : 1;
-  for (let n = 0; n < draws; n++) drawPlayer();
+  drawPlayer();
+  if (level('doubleTrouble') >= 1 && handValue(state.hands) <= 16) drawPlayer();
   if (handValue(state.hands) > 21) {
     if (tryBombSave()) { state.message = 'Bomb absorbed the bust!'; render(); return; }
     if (trySafetyNet()) { state.message = 'Safety Net saved you — 21!'; render(); return; }
@@ -468,13 +499,10 @@ function stand() {
   dealerPlay();
 }
 
-function isBossRound() { return state.round % 5 === 0; }
-
 function dealerPlay() {
   state.dealerRevealed = true;
   const lvl = level('steadyHand');
   const traps = dealerEffects();
-  const boss = isBossRound();
   const cursed = traps.has('curse');
   if (cursed) log('💀 Curse! The dealer is doomed — he keeps drawing until he busts.');
   while (true) {
@@ -483,14 +511,12 @@ function dealerPlay() {
     if (cursed && v <= 21) { drawDealer(); continue; }
     // Deflate: stand on 16. Snare: 10s count as 11, so a 16 built on a
     // 10 is really 16 — stand; a plain 16 still hits. Big Spender: when
-    // you doubled, stand on 16.
+    // you doubled, stand on 16. Feather: stand on 16 when the hand has a
+    // low card (2–6).
     if (v === 16 && (traps.has('deflate') ||
         (traps.has('snare') && state.dealerHand.some(c => c.rank === '10')) ||
-        (state.doubled && traps.has('bigSpender')))) break;
-    if (v === 17 && traps.has('feather')) break;
-    // Inflate: the dealer hits on 16 even on boss rounds (bosses stand on 16).
-    // Must stay above the v < 17 draw, or it never fires.
-    if (v === 16 && traps.has('inflate')) { drawDealer(); continue; }
+        (state.doubled && traps.has('bigSpender')) ||
+        (traps.has('feather') && state.dealerHand.some(c => ['2', '3', '4', '5', '6'].includes(c.rank))))) break;
     // Poison: the dealer is forced to take one extra card, even on a stand.
     if (traps.has('poison') && !state.poisonDrawn) {
       state.poisonDrawn = true;
@@ -498,14 +524,22 @@ function dealerPlay() {
       continue;
     }
     if (v < 17) {
-      if (traps.has('double')) { drawDealer(); drawDealer(); }
+      // Double: 2 cards per hit. Inflate: 2 cards when hitting on 16.
+      if (traps.has('double') || (traps.has('inflate') && v === 16)) { drawDealer(); drawDealer(); }
       else drawDealer();
       continue;
     }
-    if (v === 17 && soft && (lvl >= 1 || traps.has('heavy') || traps.has('null') || boss)) { drawDealer(); continue; }
+    if (v === 17 && soft && (lvl >= 1 || traps.has('heavy') || traps.has('null') ||
+        (traps.has('feather') && state.dealerHand.some(c => ['2', '3', '4', '5', '6'].includes(c.rank))))) { drawDealer(); continue; }
     if (v === 18 && soft && (lvl >= 2 || traps.has('null'))) { drawDealer(); continue; }
-    if (v === 17 && !soft && (lvl >= 3 || traps.has('hex') || traps.has('null') || boss)) { drawDealer(); continue; }
-    if (v === 18 && !soft && traps.has('null')) { drawDealer(); continue; }
+    if (v === 17 && !soft && (lvl >= 3 || traps.has('hex') || traps.has('null') ||
+        (traps.has('snare') && state.dealerHand.some(c => c.rank === '10')) ||
+        (traps.has('feather') && state.dealerHand.some(c => ['2', '3', '4', '5', '6'].includes(c.rank))) ||
+        (traps.has('crimson') && state.dealerHand.some(c => RED.includes(c.suit))))) { drawDealer(); continue; }
+    if (v === 18 && !soft && (traps.has('null') || traps.has('jinx') ||
+        (traps.has('snare') && state.dealerHand.some(c => c.rank === '10')) ||
+        (traps.has('crimson') && state.dealerHand.some(c => RED.includes(c.suit))))) { drawDealer(); continue; }
+    if (v === 19 && !soft && traps.has('crimson') && state.dealerHand.some(c => RED.includes(c.suit))) { drawDealer(); continue; }
     break;
   }
   resolve('dealerDone');
@@ -657,7 +691,7 @@ function nextMinBet() {
 // Draft spending must never drop the balance below the next round's min
 // bet — the player has to be able to bet again after the draft closes.
 function canAfford(cost) {
-  return state.balance - cost >= nextMinBet();
+  return state.balance - cost >= nextMinBet() * 2;
 }
 
 function nextRound() {
@@ -672,9 +706,7 @@ function nextRound() {
   }
   if (level('riggedShoe') >= 1) { state.shoe = []; state.played = new Set(); }
   if (level('riggedShoe') >= 2) state.dealerShoe = [];
-  state.message = isBossRound()
-    ? `⚠ Round ${state.round} — BOSS ROUND. The dealer hits 17 and stands on 16. Minimum bet $${state.minBet}.`
-    : `Round ${state.round} — minimum bet is now $${state.minBet}.`;
+  state.message = `Round ${state.round} — minimum bet is now $${state.minBet}.`;
   if (state.balance < state.minBet) gameOver();
   render();
 }
@@ -804,7 +836,7 @@ function openDraft() {
 function renderDraft() {
   const next = nextMinBet();
   $('draftBalance').textContent =
-    `Balance: $${state.balance} · Next round min bet: $${next} · Spendable: $${Math.max(0, state.balance - next)}`;
+    `Balance: $${state.balance} · Next round min bet: $${next} · Spendable: $${Math.max(0, state.balance - next * 2)}`;
   const odds = draftOdds();
   const pctLine = `Roll odds: Common ${odds.pct.common.toFixed(1)}% · Rare ${odds.pct.rare.toFixed(1)}% · Epic ${odds.pct.epic.toFixed(1)}% · Legendary ${odds.pct.legendary.toFixed(1)}%`;
   $('draftOdds').textContent = odds.modifiers.length
@@ -1006,7 +1038,7 @@ function render() {
   const ht = handType(state.hands);
   $('playerHandType').textContent = ht ? `✦ ${ht.name} — pot ×${ht.mult}` : '';
   const playerPeek = level('peek') >= 1 ? peekCard('shoe') : null;
-  $('playerPeek').innerHTML = playerPeek ? peekHtml(playerPeek, 'Your next card') : '';
+  $('playerPeek').innerHTML = (playerPeek ? peekHtml(playerPeek, 'Your next card') : '') + luckNote();
 
   $('dealBtn').disabled = state.inHand || state.gameOver || state.draftOpen || state.balance < state.minBet;
   $('hitBtn').disabled = !state.inHand;
