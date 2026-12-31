@@ -19,10 +19,12 @@
   <div class="row" id="dealerHand"></div>
   <p class="math" id="dealerMath"></p>
   <p class="peek" id="dealerPeek"></p>
+  <p class="traps" id="dealerTraps"></p>
 
   <div class="label">You <span id="playerValue"></span></div>
   <div class="row" id="playerHand"></div>
   <p class="math" id="playerMath"></p>
+  <p class="handtype" id="playerHandType"></p>
   <p class="peek" id="playerPeek"></p>
 
   <p id="message"></p>
@@ -36,6 +38,7 @@
 
   <div class="betting">
     <button id="dealBtn" class="action">Deal</button>
+    <button id="refBtn" class="action secondary">📖 All Mods &amp; Upgrades</button>
   </div>
   <p class="pot" id="pot"></p>
 
@@ -72,6 +75,26 @@
     <p class="stats-line">Pick one card to modify — required. The upgrade is optional and doesn't close this screen. Rerolls cost money.</p>
     <div class="draft-grid" id="draftGrid"></div>
     <button id="rerollBtn" class="action secondary">Reroll</button>
+    <button id="skipBtn" class="action secondary">Skip (no mod)</button>
+  </div>
+</div>
+
+<div class="overlay" id="refOverlay" hidden>
+  <div class="modal ref-modal">
+    <h2>📖 All Mods &amp; Upgrades</h2>
+    <p class="stats-line">Hover any card to see its live value and active effects. Everything the game can offer is listed here.</p>
+    <div class="ref-controls">
+      <input id="refSearch" type="search" placeholder="Search mods, upgrades, hand types…" aria-label="Search reference">
+      <select id="refFilter" aria-label="Filter reference">
+        <option value="all">All</option>
+        <option value="mods">Card mods</option>
+        <option value="traps">Dealer traps</option>
+        <option value="upgrades">Upgrades</option>
+        <option value="handtypes">Hand types</option>
+      </select>
+    </div>
+    <div id="refGrid"></div>
+    <button id="refCloseBtn" class="action">Close</button>
   </div>
 </div>
 
@@ -84,7 +107,7 @@
 </div>
 
 <div class="rules">
-  <p>Win a hand to modify one of your unmodified cards. The dealer draws from a separate generic deck. The minimum bet rises every round — if your balance falls below it, you die. Upgrades appear only on the draft screen and stack when re-bought.</p>
+  <p>Win a hand to modify one of your unmodified cards. The dealer draws from a separate generic deck. The minimum bet rises every round — if your balance falls below it, you die. Upgrades appear only on the draft screen and stack when re-bought. Every 5th round is a boss round: the dealer hits 17 and stands on 16. Some mods trap the dealer instead of helping you — Rigged, Hex, Snare, Jinx and Poison change how he plays. Build hand types (Pair, Straight, Flush…) to multiply your pot.</p>
 </div>
 
 <script src="data.js"></script>
