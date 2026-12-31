@@ -689,9 +689,15 @@ function gameOver() {
     return;
   }
   state.gameOver = true;
-  $('gameOverOverlay').hidden = false;
-  $('finalStats').textContent =
-    `Rounds survived: ${state.round} · Wins: ${state.wins} · Losses: ${state.losses} · Pushes: ${state.pushes} · Final balance: $${state.balance}`;
+  state.message = `💀 Game over — you can't cover the $${state.minBet} minimum bet. ` +
+    `Survived ${state.round} rounds · ${state.wins}W · ${state.losses}L · ${state.pushes}P · Final balance: $${state.balance}. ` +
+    `Hit "New Game" to start over.`;
+  render();
+}
+
+function newGame() {
+  state = freshState();
+  $('gameOverOverlay').hidden = true;
   render();
 }
 
@@ -972,7 +978,8 @@ function render() {
   const playerPeek = level('peek') >= 1 ? peekCard('shoe') : null;
   $('playerPeek').innerHTML = playerPeek ? peekHtml(playerPeek, 'Your next card') : '';
 
-  $('dealBtn').disabled = state.inHand || state.gameOver || state.draftOpen || state.balance < state.minBet;
+  $('dealBtn').textContent = state.gameOver ? 'New Game' : 'Deal';
+  $('dealBtn').disabled = state.inHand || state.draftOpen || (state.gameOver ? false : state.balance < state.minBet);
   $('hitBtn').disabled = !state.inHand;
   $('standBtn').disabled = !state.inHand;
   $('doubleBtn').disabled = !state.inHand || !state.canDouble || state.balance < state.bet;
@@ -1117,7 +1124,7 @@ document.addEventListener('mouseout', e => {
 });
 document.addEventListener('scroll', hideTooltip, true);
 
-$('dealBtn').addEventListener('click', deal);
+$('dealBtn').addEventListener('click', () => { if (state.gameOver) newGame(); else deal(); });
 $('hitBtn').addEventListener('click', hit);
 $('standBtn').addEventListener('click', stand);
 $('doubleBtn').addEventListener('click', doubleDown);
@@ -1127,7 +1134,7 @@ $('draftGrid').addEventListener('click', e => {
   const card = e.target.closest('.draft-card[data-index]');
   if (card) pickDraft(Number(card.dataset.index));
 });
-$('restartBtn').addEventListener('click', () => location.reload());
+$('restartBtn').addEventListener('click', newGame);
 $('refBtn').addEventListener('click', openReference);
 $('refCloseBtn').addEventListener('click', closeReference);
 $('refOverlay').addEventListener('click', e => { if (e.target === $('refOverlay')) closeReference(); });
