@@ -783,11 +783,11 @@ function gameOver() {
   render();
 }
 
-// Draft odds by tier: common 8, rare 4, epic 2, legendary 1. Rare Hunt
+// Draft odds by tier: common 16, rare 4, epic 2, legendary 1. Rare Hunt
 // doubles rare/epic odds, Legendary Luck doubles legendary odds, and
 // Trap Dealer doubles dealer traps (any tier).
 function modWeight(m) {
-  let w = m.tier === 'legendary' ? 1 : m.tier === 'epic' ? 2 : m.tier === 'rare' ? 4 : 8;
+  let w = m.tier === 'legendary' ? 1 : m.tier === 'epic' ? 2 : m.tier === 'rare' ? 4 : 16;
   if (m.tier === 'rare' || m.tier === 'epic') w *= Math.pow(2, level('rareHunt'));
   if (m.tier === 'legendary') w *= Math.pow(2, level('legendaryLuck'));
   if (TRAP_MODS.includes(m.id)) w *= Math.pow(2, level('trapDealer'));

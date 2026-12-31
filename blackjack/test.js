@@ -280,14 +280,14 @@ check('TRAP_MODS includes all nine reworked mods',
 check('TRAP_MODS includes curse', trapIds.includes('curse'));
 check('Curse is legendary', g('modById("curse").tier') === 'legendary');
 check('Safety Net is legendary', g('modById("safetyNet").tier') === 'legendary');
-check('Double, Rigged, Hex, Ace Up, Wild, Bomb, Mirror, Chameleon, Joker are epic',
-  ['double', 'rigged', 'hex', 'aceUp', 'wild', 'bomb', 'mirror', 'chameleon', 'joker']
+check('Double, Rigged, Ace Up, Wild, Bomb, Mirror, Chameleon, Joker, Poison are epic',
+  ['double', 'rigged', 'aceUp', 'wild', 'bomb', 'mirror', 'chameleon', 'joker', 'poison']
     .every(id => g(`modById("${id}").tier`) === 'epic'));
-check('Null, Ace Low, Inflate, Poison, Gilded, Vampire, Marked, Big Spender, Jinx, Snare are rare',
-  ['null', 'aceLow', 'inflate', 'poison', 'gilded', 'vampire', 'marked', 'bigSpender', 'jinx', 'snare']
+check('Null, Ace Low, Gilded, Vampire, Big Spender, Jinx, Snare, Hex, Crimson are rare',
+  ['null', 'aceLow', 'gilded', 'vampire', 'bigSpender', 'jinx', 'snare', 'hex', 'crimson']
     .every(id => g(`modById("${id}").tier`) === 'rare'));
-check('Heavy, Feather, Royal, Deflate, Crimson, Lucky 7 are common',
-  ['heavy', 'feather', 'royal', 'deflate', 'crimson', 'lucky7']
+check('Heavy, Feather, Royal, Deflate, Lucky 7, Marked, Inflate are common',
+  ['heavy', 'feather', 'royal', 'deflate', 'lucky7', 'marked', 'inflate']
     .every(id => g(`modById("${id}").tier`) === 'common'));
 check('All mods use a valid tier',
   g('MODS.every(m => ["common","rare","epic","legendary"].includes(m.tier))'));
@@ -308,7 +308,7 @@ const draftCounts = vm.runInContext(`(() => {
   }
   return counts;
 })()`, sandbox);
-check('Draft weights: common 8, rare 4, epic 2, legendary 1 (feather > null > double > curse)',
+check('Draft weights: common 16, rare 4, epic 2, legendary 1 (feather > null > double > curse)',
   draftCounts.feather > draftCounts.null && draftCounts.null > draftCounts.double && draftCounts.double > draftCounts.curse);
 check('Rare Hunt doubles rare/epic odds (rare share rises)',
   vm.runInContext(`(() => {
@@ -358,8 +358,10 @@ check('rerollDraft allowed when the reserve survives',
   vm.runInContext(`state = freshState(); state.draftOpen = true; state.balance = 47; state.rerolls = 0; rerollDraft(); state.balance + ':' + state.rerolls`, sandbox) === '22:1');
 
 // --- Draft odds display ---
-check('draftOdds: percentages sum to ~100 and rare > epic > legendary',
-  vm.runInContext(`(() => { state = freshState(); const o = draftOdds(); const sum = o.pct.common + o.pct.rare + o.pct.epic + o.pct.legendary; return Math.abs(sum - 100) < 0.2 && o.pct.rare > o.pct.epic && o.pct.epic > o.pct.legendary; })()`, sandbox));
+check('draftOdds: percentages sum to ~100 and common > rare > epic > legendary',
+  vm.runInContext(`(() => { state = freshState(); const o = draftOdds(); const sum = o.pct.common + o.pct.rare + o.pct.epic + o.pct.legendary; return Math.abs(sum - 100) < 0.2 && o.pct.common > o.pct.rare && o.pct.rare > o.pct.epic && o.pct.epic > o.pct.legendary; })()`, sandbox));
+check('draftOdds: common is the largest share on a fresh deck (over half)',
+  vm.runInContext(`state = freshState(); draftOdds().pct.common`, sandbox) > 50);
 check('draftOdds: no modifiers on a fresh run',
   vm.runInContext(`state = freshState(); draftOdds().modifiers.length`, sandbox) === 0);
 check('draftOdds: lists active rarity modifiers',
@@ -636,7 +638,7 @@ check('cardEl colors modified cards by mod rarity, not gold',
   vm.runInContext(`(() => {
     const mk = mods => cardEl({ rank: '5', suit: '♠', mods, uid: 1 }, false, [{ rank: '5', suit: '♠', mods, uid: 1 }], 0).className;
     return mk(['feather']).includes('modified common') && mk(['null']).includes('modified rare') &&
-      mk(['hex']).includes('modified epic') && mk(['curse']).includes('modified legendary') &&
+      mk(['poison']).includes('modified epic') && mk(['curse']).includes('modified legendary') &&
       mk(['feather', 'curse']).includes('modified legendary') && mk([]) === 'card';
   })()`, sandbox));
 check('Deck list minis carry the same rarity tier class',
