@@ -227,6 +227,8 @@ check('Wild filling to 21 ends the hand', vm.runInContext(`(() => {
   return !state.inHand && state.hands.length === 3 && handValue(state.hands) === 21;
 })()`, sandbox));
 check('Luck draw leaves the shoe untouched and Peek still shows the top card', withLuck('() => { state.upgrades = { luckyDraw: 1 }; state.hands = [{ rank: "10", suit: "♠", mods: [], uid: 1 }, { rank: "6", suit: "♠", mods: [], uid: 2 }]; state.shoe = Array.from({ length: 12 }, (_, i) => ({ rank: "2", suit: "♠", mods: [], uid: 100 + i })); const c = drawPlayer(); return c.rank === "5" && state.shoe.length === 12 && peekCard("shoe").rank === "2" && state.lastDrawLuck === true; }') === true);
+check('Peek shows the next card even with only one card left in the shoe', vm.runInContext(`state = freshState(); state.shoe = [{ rank: '7', suit: '♠', mods: [], uid: 1 }]; peekCard('shoe').rank === '7'`, sandbox));
+check('drawFrom draws the last card before reshuffling', vm.runInContext(`(() => { state = freshState(); state.shoe = [{ rank: '7', suit: '♠', mods: [], uid: 1 }]; const drawn = drawFrom(state.deck, 'shoe'); return drawn.rank === '7' && state.shoe.length === 0; })()`, sandbox));
 check('A shoe draw clears the luck flag', withLuck('() => { state.upgrades = { luckyDraw: 1 }; state.hands = [{ rank: "10", suit: "♠", mods: [], uid: 1 }, { rank: "6", suit: "♠", mods: [], uid: 2 }]; state.shoe = Array.from({ length: 12 }, (_, i) => ({ rank: "2", suit: "♠", mods: [], uid: 100 + i })); drawPlayer(); const wasLuck = state.lastDrawLuck; state.upgrades = {}; drawPlayer(); return wasLuck === true && state.lastDrawLuck === false; }') === true);
 check('Luck chance and picked-on-luck note render on their own line, not Peek', vm.runInContext(`(() => {
   state = freshState(); state.upgrades = { luckyDraw: 1, peek: 1 }; state.inHand = true;
@@ -385,7 +387,7 @@ check('buyDraftUpgrade allowed below max level',
 check('drawFrom marks the drawn player card as played',
   vm.runInContext(`state = freshState(); state.shoe = state.deck.slice(0, 12); const c = drawFrom(state.deck, 'shoe'); state.played.has(c.uid) && state.played.size === 1`, sandbox));
 check('Reshuffling the player shoe clears the played set',
-  vm.runInContext(`state = freshState(); state.shoe = state.deck.slice(0, 12); drawFrom(state.deck, 'shoe'); state.shoe = [state.deck[0]]; const drawn = drawFrom(state.deck, 'shoe'); state.played.size === 1 && state.played.has(drawn.uid)`, sandbox));
+  vm.runInContext(`state = freshState(); state.shoe = state.deck.slice(0, 12); drawFrom(state.deck, 'shoe'); state.shoe = []; const drawn = drawFrom(state.deck, 'shoe'); state.played.size === 1 && state.played.has(drawn.uid)`, sandbox));
 check('Dealer shoe reshuffle does not clear the player played set',
   vm.runInContext(`state = freshState(); state.played = new Set([42]); state.dealerShoe = [state.deck[0]]; drawFrom(state.deck, 'dealerShoe'); state.played.has(42)`, sandbox));
 check('Rigged Shoe Lv1 nextRound clears played and the shoe',

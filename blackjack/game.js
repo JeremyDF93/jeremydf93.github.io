@@ -40,7 +40,7 @@ function shuffle(arr) {
 }
 
 function drawFrom(deck, shoeKey) {
-  if (state[shoeKey].length < 10) {
+  if (state[shoeKey].length === 0) {
     state[shoeKey] = shuffle([...deck]);
     if (shoeKey === 'shoe') state.played = new Set(); // reshuffle: every card is back in play
   }
@@ -291,9 +291,9 @@ function luckNote() {
 
 function peekCard(shoeKey) {
   const shoe = state[shoeKey];
-  // drawFrom pops from the end; below 10 cards the shoe reshuffles, so the
-  // next card is unknowable.
-  return shoe.length >= 10 ? shoe[shoe.length - 1] : null;
+  // drawFrom pops from the end and only reshuffles when the shoe is empty,
+  // so the top card is always the true next card.
+  return shoe.length > 0 ? shoe[shoe.length - 1] : null;
 }
 
 function isBlackjack(hand) { return hand.length === 2 && handValue(hand) === 21; }
