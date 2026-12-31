@@ -690,8 +690,44 @@ function gameOver() {
   }
   state.gameOver = true;
   $('gameOverOverlay').hidden = false;
-  $('finalStats').textContent =
-    `Rounds survived: ${state.round} · Wins: ${state.wins} · Losses: ${state.losses} · Pushes: ${state.pushes} · Final balance: $${state.balance}`;
+  $('finalReason').textContent =
+    `You couldn't cover the $${state.minBet} minimum bet.`;
+  const total = state.wins + state.losses + state.pushes;
+  const winRate = total ? Math.round(state.wins / total * 100) : 0;
+  const rows = [
+    ['Rounds survived', state.round],
+    ['Final balance', `$${state.balance}`],
+    ['Minimum bet', `$${state.minBet}`],
+    ['Wins', state.wins],
+    ['Losses', state.losses],
+    ['Pushes', state.pushes],
+    ['Win rate', `${winRate}%`],
+    ['Hands played', total],
+  ];
+  const statsEl = $('finalStats');
+  statsEl.innerHTML = '';
+  rows.forEach(([label, value]) => {
+    const row = document.createElement('div');
+    row.className = 'final-stat';
+    const k = document.createElement('span');
+    k.className = 'final-stat-label';
+    k.textContent = label;
+    const v = document.createElement('span');
+    v.className = 'final-stat-value';
+    v.textContent = value;
+    row.appendChild(k);
+    row.appendChild(v);
+    statsEl.appendChild(row);
+  });
+  const modified = state.deck.filter(c => c.mods.length);
+  $('finalDeck').textContent = modified.length
+    ? `Deck: ${modified.length} modified card${modified.length > 1 ? 's' : ''} — ` +
+      modified.map(c => `${cardLabel(c)} (${c.mods.map(id => modById(id).name).join(' + ')})`).join(', ')
+    : 'Deck: no cards modified.';
+  const owned = Object.entries(state.upgrades).filter(([, lvl]) => lvl > 0);
+  $('finalUpgrades').textContent = owned.length
+    ? `Upgrades: ${owned.map(([id, lvl]) => `${upgradeById(id).name}${lvl > 1 ? ` Lv${lvl}` : ''}`).join(', ')}`
+    : 'Upgrades: none.';
   render();
 }
 

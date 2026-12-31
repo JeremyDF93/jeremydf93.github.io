@@ -427,6 +427,28 @@ check('No Second Chance: balance below min bet ends the run',
     nextRound();
     return state.gameOver === true;
   })()`, sandbox));
+check('Game over overlay shows the full stats grid',
+  vm.runInContext(`(() => {
+    const seen = [];
+    const orig = document.createElement;
+    document.createElement = () => { const el = orig(); seen.push(el); return el; };
+    state = freshState(); state.balance = 5; state.wins = 3; state.losses = 2; state.pushes = 1;
+    state.deck = [{ rank: 'K', suit: '♥', mods: ['curse'], uid: 1 }, { rank: '5', suit: '♠', mods: [], uid: 2 }];
+    state.upgrades = { highRoller: 2, goldRush: 1 };
+    nextRound();
+    document.createElement = orig;
+    const labels = seen.filter(el => el.className === 'final-stat-label').map(el => el.textContent);
+    const values = seen.filter(el => el.className === 'final-stat-value').map(el => el.textContent);
+    const rows = labels.map((l, i) => l + '=' + values[i]);
+    return $('gameOverOverlay').hidden === false
+      && $('finalReason').textContent.includes('$11')
+      && rows.includes('Rounds survived=2') && rows.includes('Final balance=$5')
+      && rows.includes('Wins=3') && rows.includes('Losses=2') && rows.includes('Pushes=1')
+      && rows.includes('Win rate=50%') && rows.includes('Hands played=6')
+      && $('finalDeck').textContent.includes('K♥ (Curse)')
+      && $('finalUpgrades').textContent.includes('High Roller Lv2')
+      && $('finalUpgrades').textContent.includes('Gold Rush');
+  })()`, sandbox));
 check('Consecutive drafts: upgrade stacks and reserve holds each time',
   vm.runInContext(`(() => {
     state = freshState(); state.balance = 500;
