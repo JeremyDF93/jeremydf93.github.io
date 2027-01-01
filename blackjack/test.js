@@ -17,8 +17,17 @@ const documentStub = {
   createElement() { return makeEl(); },
   addEventListener() {},
 };
+const localStorageStub = (() => {
+  const store = new Map();
+  return {
+    getItem: k => store.has(k) ? store.get(k) : null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: k => store.delete(k),
+    _store: store,
+  };
+})();
 const sandbox = {
-  document: documentStub, location: { reload() {} },
+  document: documentStub, location: { reload() {} }, localStorage: localStorageStub,
   console, Math, JSON, Set, Map, Array, Object, Number, String, Boolean,
 };
 sandbox.window = sandbox;
@@ -465,6 +474,32 @@ check('Reference mods carry their tier class',
 check('Reference upgrades carry their tier class (common and rare included)',
   ['ref-item upgrade common', 'ref-item upgrade rare', 'ref-item upgrade epic', 'ref-item upgrade legendary'].every(c => refClasses.some(rc => rc.startsWith(c))));
 
+// --- Reference menu: sorted by tier, then name; hand types by multiplier ---
+const refOrderEls = [];
+const origCreate2 = documentStub.createElement;
+documentStub.createElement = () => { const el = origCreate2(); refOrderEls.push(el); return el; };
+vm.runInContext(`state = freshState(); document.getElementById('refSearch').value = ''; document.getElementById('refFilter').value = 'all'; renderReference();`, sandbox);
+documentStub.createElement = origCreate2;
+const parsedRef = refOrderEls.filter(el => el.className.startsWith('ref-item')).map(el => {
+  const html = el.innerHTML;
+  return {
+    kind: html.includes('⬆') ? 'upgrade' : (html.includes('pot ×') ? 'handtype' : 'mod'),
+    name: html.match(/<b>[^<]*<\/b>/)[0].replace(/<[^>]+>/g, '').replace(/^[^\w]+/, ''),
+    tier: (html.match(/class="tier (common|rare|epic|legendary)"/) || [])[1],
+    mult: (html.match(/pot ×([\d.]+)/) || [])[1] ? parseFloat(html.match(/pot ×([\d.]+)/)[1]) : null,
+  };
+});
+const tierRank = { common: 0, rare: 1, epic: 2, legendary: 3 };
+const sortedByTierThenName = arr => arr.every((p, i) => i === 0 ||
+  tierRank[p.tier] > tierRank[arr[i - 1].tier] ||
+  (tierRank[p.tier] === tierRank[arr[i - 1].tier] && p.name.localeCompare(arr[i - 1].name) >= 0));
+check('Reference mods sorted by tier, then name', sortedByTierThenName(parsedRef.filter(p => p.kind === 'mod')));
+check('Reference upgrades sorted by tier, then name', sortedByTierThenName(parsedRef.filter(p => p.kind === 'upgrade')));
+check('Reference hand types sorted by multiplier, descending',
+  parsedRef.filter(p => p.kind === 'handtype').every((p, i, a) => i === 0 || a[i - 1].mult >= p.mult));
+check('Sorting the reference leaves MODS/UPGRADES order untouched',
+  g('MODS[0].id') === 'heavy' && g('UPGRADES[0].id') === 'sharpEye');
+
 // --- Rebalance: Null, Snare, Joker, min-bet growth ---
 setHand([C('2', '♠', ['null'])]); setDealer([C('K'), C('9')]);
 check('Null: dealerMath shows face = 1', g('dealerMath(state.dealerHand, false)') === 'K♠ (1) + 9♠ (9) = 10');
@@ -694,6 +729,89 @@ check('Draft only ever offers unmodified cards (no overwriting a better card)',
     state.deck = [{ rank: 'K', suit: '♥', mods: ['curse'], uid: 1 }, { rank: '5', suit: '♠', mods: [], uid: 2 }];
     const opts = makeDraftOptions();
     return opts.length === 1 && opts[0].card.uid === 2;
+  })()`, sandbox));
+
+// --- Persistence: save / load round-trip ---
+check('saveGame writes a parseable save with the current version',
+  vm.runInContext(`(() => {
+    state = freshState(); state.balance = 777; state.round = 5; state.minBet = 42;
+    state.upgrades = { peek: 2 }; state.log = ['hello'];
+    saveGame();
+    const d = JSON.parse(localStorage.getItem(SAVE_KEY));
+    return d.version === 1 && d.balance === 777 && d.round === 5 && d.minBet === 42 &&
+      d.upgrades.peek === 2 && d.log[0] === 'hello' && d.deck.length === 52;
+  })()`, sandbox));
+check('loadGame restores balance, round, upgrades, log, and Sets',
+  vm.runInContext(`(() => {
+    state = freshState(); state.balance = 777; state.round = 5; state.minBet = 42;
+    state.upgrades = { peek: 2 }; state.log = ['hello'];
+    state.played = new Set([3, 7]); state.triggered = new Set([9]);
+    saveGame();
+    state = freshState();
+    const ok = loadGame();
+    return ok && state.balance === 777 && state.round === 5 && state.minBet === 42 &&
+      state.upgrades.peek === 2 && state.log[0] === 'hello' &&
+      state.played instanceof Set && state.played.has(3) && state.played.has(7) &&
+      state.triggered instanceof Set && state.triggered.has(9);
+  })()`, sandbox));
+check('loadGame restores an in-progress hand and the shoes',
+  vm.runInContext(`(() => {
+    state = freshState(); state.inHand = true; state.bet = 20; state.balance = 980;
+    state.hands = [{ rank: 'K', suit: '♠', mods: ['heavy'], uid: 11 }, { rank: '7', suit: '♥', mods: [], uid: 12 }];
+    state.dealerHand = [{ rank: '9', suit: '♦', mods: [], uid: 13 }];
+    state.shoe = [{ rank: '2', suit: '♣', mods: [], uid: 14 }];
+    state.dealerShoe = [{ rank: '3', suit: '♣', mods: [], uid: 15 }];
+    state.dealerRevealed = true; state.canDouble = true;
+    saveGame();
+    state = freshState();
+    return loadGame() && state.inHand && state.bet === 20 && state.balance === 980 &&
+      state.hands.length === 2 && state.hands[0].mods[0] === 'heavy' &&
+      state.dealerHand.length === 1 && state.shoe[0].uid === 14 && state.dealerShoe[0].uid === 15 &&
+      state.dealerRevealed && state.canDouble;
+  })()`, sandbox));
+check('loadGame re-links draft options to the deck cards by uid',
+  vm.runInContext(`(() => {
+    state = freshState(); state.balance = 500; state.draftOpen = true;
+    state.draftOptions = [{ card: state.deck[0], mod: modById('heavy') }];
+    state.draftUpgrade = upgradeById('peek');
+    saveGame();
+    state = freshState();
+    return loadGame() && state.draftOpen && state.draftOptions.length === 1 &&
+      state.draftOptions[0].card === state.deck[0] && state.draftOptions[0].mod.id === 'heavy' &&
+      state.draftUpgrade && state.draftUpgrade.id === 'peek';
+  })()`, sandbox));
+check('loadGame rejects a missing or corrupt save',
+  vm.runInContext(`(() => {
+    localStorage.removeItem(SAVE_KEY);
+    const missing = loadGame();
+    localStorage.setItem(SAVE_KEY, '{not json');
+    const corrupt = loadGame();
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 99, deck: [] }));
+    const wrongVersion = loadGame();
+    return missing === false && corrupt === false && wrongVersion === false;
+  })()`, sandbox));
+check('clearSave removes the stored save',
+  vm.runInContext(`(() => {
+    state = freshState(); saveGame();
+    const had = localStorage.getItem(SAVE_KEY) !== null;
+    clearSave();
+    return had && localStorage.getItem(SAVE_KEY) === null;
+  })()`, sandbox));
+check('restartGame wipes the old save and resets to a fresh run',
+  vm.runInContext(`(() => {
+    state = freshState(); state.balance = 42; state.round = 9; saveGame();
+    restartGame();
+    // render() re-saves, so the stored save must be the fresh run, not the old one.
+    const d = JSON.parse(localStorage.getItem(SAVE_KEY));
+    return state.balance === 1000 && state.round === 1 && state.deck.length === 52 &&
+      state.log.length === 0 && d.balance === 1000 && d.round === 1;
+  })()`, sandbox));
+check('render() persists the current state',
+  vm.runInContext(`(() => {
+    localStorage.removeItem(SAVE_KEY);
+    state = freshState(); state.balance = 1234;
+    render();
+    return JSON.parse(localStorage.getItem(SAVE_KEY)).balance === 1234;
   })()`, sandbox));
 
 console.log(failures ? `\n${failures} FAILURE(S)` : '\nALL PASS');

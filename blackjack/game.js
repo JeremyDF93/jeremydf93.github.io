@@ -21,6 +21,80 @@ function freshState() {
   };
 }
 
+const SAVE_KEY = 'blackjack-roguelike-save-v1';
+
+// localStorage may be unavailable (private mode, headless harnesses) —
+// persistence is best-effort and must never break the game.
+function storage() {
+  try { return typeof localStorage !== 'undefined' ? localStorage : null; }
+  catch (e) { return null; }
+}
+
+function serializeState() {
+  return {
+    version: 1,
+    balance: state.balance, round: state.round, minBet: state.minBet, minGrowth: state.minGrowth,
+    wins: state.wins, losses: state.losses, pushes: state.pushes,
+    deck: state.deck, shoe: state.shoe, dealerShoe: state.dealerShoe,
+    played: [...state.played],
+    hands: state.hands, dealerHand: state.dealerHand,
+    bet: state.bet, inHand: state.inHand, canDouble: state.canDouble, doubled: state.doubled,
+    rerolls: state.rerolls, upgrades: state.upgrades,
+    draftOptions: state.draftOptions.filter(o => o.mod).map(o => ({ card: o.card, modId: o.mod.id })),
+    draftUpgradeId: state.draftUpgrade ? state.draftUpgrade.id : null,
+    gameOver: state.gameOver, draftSize: state.draftSize, draftOpen: state.draftOpen,
+    draftBought: state.draftBought, draftPicked: state.draftPicked, draftPickedIndex: state.draftPickedIndex,
+    log: state.log, triggered: [...state.triggered],
+    message: state.message, dealerRevealed: state.dealerRevealed,
+    dealerFirstDrawn: state.dealerFirstDrawn, poisonDrawn: state.poisonDrawn,
+    safetyNetSaved: state.safetyNetSaved, lastDrawLuck: state.lastDrawLuck,
+    uidCounter,
+  };
+}
+
+function saveGame() {
+  const store = storage();
+  if (!store) return;
+  try { store.setItem(SAVE_KEY, JSON.stringify(serializeState())); } catch (e) {}
+}
+
+function loadGame() {
+  const store = storage();
+  if (!store) return false;
+  let data;
+  try { data = JSON.parse(store.getItem(SAVE_KEY)); } catch (e) { return false; }
+  if (!data || data.version !== 1 || !Array.isArray(data.deck) || !data.deck.length || !Array.isArray(data.hands)) return false;
+  state = Object.assign(freshState(), data, {
+    played: new Set(data.played || []),
+    triggered: new Set(data.triggered || []),
+    draftOptions: [],
+    draftUpgrade: data.draftUpgradeId ? upgradeById(data.draftUpgradeId) || null : null,
+  });
+  delete state.draftUpgradeId;
+  // Draft option cards were serialized as copies; re-link them to the
+  // deck cards by uid so picking one modifies the real deck card.
+  state.draftOptions = (data.draftOptions || []).map(o => {
+    const card = state.deck.find(c => c.uid === o.card.uid) || o.card;
+    const mod = modById(o.modId);
+    return mod ? { card, mod } : null;
+  }).filter(Boolean);
+  uidCounter = Math.max(uidCounter, data.uidCounter || 0);
+  return true;
+}
+
+function clearSave() {
+  const store = storage();
+  if (store) { try { store.removeItem(SAVE_KEY); } catch (e) {} }
+}
+
+function restartGame() {
+  clearSave();
+  state = freshState();
+  $('draftOverlay').hidden = true;
+  $('gameOverOverlay').hidden = true;
+  render();
+}
+
 function standardDeck() {
   const deck = [];
   for (const suit of SUITS) {
@@ -854,6 +928,7 @@ function openDraft() {
 }
 
 function renderDraft() {
+  saveGame();
   const next = nextMinBet();
   $('draftBalance').textContent =
     `Balance: $${state.balance} · Next round min bet: $${next} · Spendable: $${Math.max(0, state.balance - next * 3)}`;
@@ -996,6 +1071,11 @@ function cardTooltip(card, hand, i) {
 // Highest rarity among a card's mods, or null when unmodified. A card
 // with several mods is colored by its rarest one.
 const TIER_ORDER = ['common', 'rare', 'epic', 'legendary'];
+// Sort by rarity (common → legendary), then alphabetically by name.
+function byTierThenName(a, b) {
+  return (TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier)) ||
+    a.name.localeCompare(b.name);
+}
 function cardTier(card) {
   let best = null;
   card.mods.forEach(id => {
@@ -1025,6 +1105,7 @@ function cardEl(card, hidden, hand, i) {
 }
 
 function render() {
+  saveGame();
   $('balance').textContent = `$${state.balance}`;
   $('round').textContent = state.round;
   $('minBet').textContent = `$${state.minBet}`;
@@ -1121,12 +1202,12 @@ function renderReference() {
   modSection.innerHTML = '<h3>Card Mods</h3>';
   const modList = document.createElement('div');
   modList.className = 'ref-list';
-  MODS.forEach(mod => {
+  [...MODS].sort(byTierThenName).forEach(mod => {
     if (filter === 'upgrades' || filter === 'handtypes') return;
     if (filter === 'traps' && !DEALER_TRAP_MODS.includes(mod.id)) return;
     if (!matches(mod.name, mod.desc)) return;
     const el = document.createElement('div');
-    el.className = 'ref-item ' + mod.tier + (DEALER_TRAP_MODS.includes(mod.id) ? ' trap' : '');
+    el.className = 'ref-item ' + mod.tier;
     el.innerHTML = `<b>${DEALER_TRAP_MODS.includes(mod.id) ? '🪤 ' : '✦ '}${mod.name}</b>
       <span class="tier ${mod.tier}">${mod.tier}</span>
       <span class="effect">${mod.desc}</span>`;
@@ -1140,7 +1221,7 @@ function renderReference() {
   upSection.innerHTML = '<h3>Upgrades</h3>';
   const upList = document.createElement('div');
   upList.className = 'ref-list';
-  UPGRADES.forEach(up => {
+  [...UPGRADES].sort(byTierThenName).forEach(up => {
     if (filter === 'mods' || filter === 'traps' || filter === 'handtypes') return;
     if (!matches(up.name, up.desc + ' ' + up.stack)) return;
     const el = document.createElement('div');
@@ -1159,7 +1240,7 @@ function renderReference() {
   htSection.innerHTML = '<h3>Hand Types</h3>';
   const htList = document.createElement('div');
   htList.className = 'ref-list';
-  HAND_TYPES.forEach(ht => {
+  [...HAND_TYPES].sort((a, b) => b.mult - a.mult || a.name.localeCompare(b.name)).forEach(ht => {
     if (filter !== 'all' && filter !== 'handtypes') return;
     if (!matches(ht.name, ht.desc)) return;
     const el = document.createElement('div');
@@ -1218,8 +1299,13 @@ $('draftGrid').addEventListener('click', e => {
   const card = e.target.closest('.draft-card[data-index]');
   if (card) pickDraft(Number(card.dataset.index));
 });
-$('restartBtn').addEventListener('click', () => location.reload());
+$('restartBtn').addEventListener('click', restartGame);
+$('clearSaveBtn').addEventListener('click', () => {
+  if (!confirm('Wipe your saved run and start over?')) return;
+  restartGame();
+});
 $('refBtn').addEventListener('click', openReference);
+$('refBtnFooter').addEventListener('click', openReference);
 $('refCloseBtn').addEventListener('click', closeReference);
 $('refOverlay').addEventListener('click', e => { if (e.target === $('refOverlay')) closeReference(); });
 $('refSearch').addEventListener('input', renderReference);
@@ -1227,4 +1313,7 @@ $('refFilter').addEventListener('change', renderReference);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeReference(); });
 
 state = freshState();
+if (!loadGame()) state = freshState();
+if (state.draftOpen) $('draftOverlay').hidden = false;
+if (state.gameOver) $('gameOverOverlay').hidden = false;
 render();

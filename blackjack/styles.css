@@ -140,7 +140,10 @@ section h2{font-size:1rem;letter-spacing:.15em;text-transform:uppercase;opacity:
 .draft-card.disabled:hover{border-color:#444;transform:none}
 .draft-card.bought{border-color:#22c55e;box-shadow:0 0 12px rgba(34,197,94,.5)}
 .draft-card.bought::after{content:'✓ Picked';position:absolute;top:8px;right:8px;background:#22c55e;color:#06240f;font-weight:700;font-size:.75rem;padding:2px 8px;border-radius:999px}
-.rules{max-width:960px;padding:20px 16px 40px;opacity:.75;font-size:.9rem;line-height:1.6;text-align:center}
+.footer{width:min(960px,94vw);margin:18px auto 40px;padding:14px 16px;border-top:1px solid #333;display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.footer p{margin:0;opacity:.75;font-size:.9rem;line-height:1.5}
+.footer .link-btn{background:none;border:0;padding:0;color:var(--gold);font-size:inherit;text-decoration:underline}
+.footer .link-btn:hover{transform:none;text-decoration:none}
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:10;padding:16px}
 .overlay[hidden]{display:none}
 .modal{background:#1c1c1c;border:2px solid var(--gold);border-radius:16px;padding:28px;max-width:720px;width:100%;text-align:center;max-height:90vh;overflow:auto}
@@ -166,7 +169,6 @@ section h2{font-size:1rem;letter-spacing:.15em;text-transform:uppercase;opacity:
 .ref-item.rare{border-left-color:var(--tier-rare)}
 .ref-item.epic{border-left-color:var(--tier-epic)}
 .ref-item.legendary{border-left-color:var(--tier-legendary);box-shadow:0 0 10px var(--tier-legendary-glow)}
-.ref-item.trap{background:#1c130a}
 .ref-item.handtype{border-left-color:#22c55e}
 .ref-item b{color:#fff}
 .ref-item .tier{font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;opacity:.6;margin-left:6px}
