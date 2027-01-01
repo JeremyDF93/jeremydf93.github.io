@@ -118,22 +118,22 @@ check('Crimson no longer changes player card values', g('handValue([{rank:"4",su
 // --- Dealer play rules ---
 setHand([C('2', '♠', ['feather'])]); setDealer([C('10'), C('7')]);
 let r = playDealer();
-check('Feather: stands on hard 17 (no low card)', r.value === 17 && r.cards === 2 && r.inHand === false);
+check('Low Card: stands on hard 17 (no low card)', r.value === 17 && r.cards === 2 && r.inHand === false);
 setHand([C('2', '♠', ['feather'])]); setDealer([C('10'), C('6')]);
 r = playDealer();
-check('Feather: stands on 16 with a low card', r.value === 16 && r.cards === 2);
+check('Low Card: stands on 16 with a low card', r.value === 16 && r.cards === 2);
 setHand([C('2', '♠', ['feather'])]); setDealer([C('9'), C('7')]);
 r = playDealer();
-check('Feather: hits 16 without a low card', r.cards > 2);
+check('Low Card: hits 16 without a low card', r.cards > 2);
 setHand([C('2', '♠', ['feather'])]); setDealer([C('10'), C('5'), C('2')]);
 r = playDealer();
-check('Feather: hits hard 17 with a low card', r.cards > 3);
+check('Low Card: hits hard 17 with a low card', r.cards > 3);
 setHand([C('2', '♠', ['feather'])]); setDealer([C('A'), C('6')]);
 r = playDealer();
-check('Feather: hits soft 17 with a low card', r.cards > 2);
+check('Low Card: hits soft 17 with a low card', r.cards > 2);
 setHand([C('2', '♠', ['heavy'])]); setDealer([C('A'), C('6')]);
 r = playDealer();
-check('Heavy: hits soft 17', r.cards > 2);
+check('Soft 17: hits soft 17', r.cards > 2);
 setHand([C('2', '♠', ['inflate'])]); setDealer([C('10'), C('6')]);
 r = playDealer();
 check('Inflate: draws 2 cards when hitting on 16', r.cards >= 4);
@@ -295,7 +295,7 @@ check('Double, Rigged, Ace Up, Wild, Bomb, Mirror, Chameleon, Joker, Poison are 
 check('Null, Ace Low, Gilded, Vampire, Big Spender, Jinx, Snare, Hex, Crimson are rare',
   ['null', 'aceLow', 'gilded', 'vampire', 'bigSpender', 'jinx', 'snare', 'hex', 'crimson']
     .every(id => g(`modById("${id}").tier`) === 'rare'));
-check('Heavy, Feather, Royal, Deflate, Lucky 7, Marked, Inflate are common',
+check('Soft 17, Low Card, Royal, Deflate, Lucky 7, Marked, Inflate are common',
   ['heavy', 'feather', 'royal', 'deflate', 'lucky7', 'marked', 'inflate']
     .every(id => g(`modById("${id}").tier`) === 'common'));
 check('All mods use a valid tier',
@@ -345,7 +345,7 @@ check('Legendary Luck doubles legendary odds (legendary share rises)',
   })()`, sandbox));
 check('No self-value mods remain (heavy/feather/double/null/royal/aceUp/aceLow/deflate/inflate are traps)',
   ['heavy', 'feather', 'double', 'null', 'royal', 'aceUp', 'aceLow', 'deflate', 'inflate'].every(id => trapIds.includes(id)));
-check('naiveValue ignores trap mods (Heavy 5 stays 5)',
+check('naiveValue ignores trap mods (Soft 17 5 stays 5)',
   vm.runInContext(`naiveValue({rank:'5', suit:'♠', mods:['heavy']}, [{rank:'5', suit:'♠', mods:['heavy']}], 0)`, sandbox) === 5);
 
 // --- Draft spend cap: never drop below the next round's min bet ---

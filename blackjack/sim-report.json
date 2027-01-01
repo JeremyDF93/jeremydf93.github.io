@@ -265,7 +265,7 @@
     },
     {
       "id": "double",
-      "name": "Double",
+      "name": "Double Draw",
       "tier": "epic",
       "stats": {
         "hands": 1500,
@@ -628,7 +628,7 @@
     },
     {
       "id": "heavy",
-      "name": "Heavy",
+      "name": "Soft 17",
       "tier": "common",
       "stats": {
         "hands": 1500,
@@ -727,7 +727,7 @@
     },
     {
       "id": "feather",
-      "name": "Feather",
+      "name": "Low Card",
       "tier": "common",
       "stats": {
         "hands": 1500,

@@ -112,6 +112,17 @@
   </div>
 </div>
 
+<div class="overlay" id="clearSaveOverlay" hidden>
+  <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="clearSaveTitle" aria-describedby="clearSaveText">
+    <h2 id="clearSaveTitle">Clear Save?</h2>
+    <p class="stats-line" id="clearSaveText">Wipe your saved run and start over? This can't be undone.</p>
+    <div class="modal-actions">
+      <button id="clearSaveCancelBtn" class="action secondary" type="button">Cancel</button>
+      <button id="clearSaveConfirmBtn" class="action danger" type="button">Yes, Clear Save</button>
+    </div>
+  </div>
+</div>
+
 <footer class="footer">
   <p>Win a hand to modify a card. The min bet rises each round — fall below it and you're done. Full rules: <button id="refBtnFooter" class="link-btn" type="button">📖 All Mods &amp; Upgrades</button></p>
   <button id="clearSaveBtn" class="action danger" type="button">Clear Save</button>

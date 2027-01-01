@@ -603,7 +603,7 @@ function dealerPlay() {
     if (cursed && v <= 21) { drawDealer(); continue; }
     // Deflate: stand on 16. Snare: 10s count as 11, so a 16 built on a
     // 10 is really 16 — stand; a plain 16 still hits. Big Spender: when
-    // you doubled, stand on 16. Feather: stand on 16 when the hand has a
+    // you doubled, stand on 16. Low Card: stand on 16 when the hand has a
     // low card (2–6).
     if (v === 16 && (traps.has('deflate') ||
         (traps.has('snare') && state.dealerHand.some(c => c.rank === '10')) ||
@@ -616,7 +616,7 @@ function dealerPlay() {
       continue;
     }
     if (v < 17) {
-      // Double: 2 cards per hit. Inflate: 2 cards when hitting on 16.
+      // Double Draw: 2 cards per hit. Inflate: 2 cards when hitting on 16.
       if (traps.has('double') || (traps.has('inflate') && v === 16)) { drawDealer(); drawDealer(); }
       else drawDealer();
       continue;
@@ -1300,17 +1300,19 @@ $('draftGrid').addEventListener('click', e => {
   if (card) pickDraft(Number(card.dataset.index));
 });
 $('restartBtn').addEventListener('click', restartGame);
-$('clearSaveBtn').addEventListener('click', () => {
-  if (!confirm('Wipe your saved run and start over?')) return;
-  restartGame();
-});
+function openClearSave() { $('clearSaveOverlay').hidden = false; $('clearSaveCancelBtn').focus(); }
+function closeClearSave() { $('clearSaveOverlay').hidden = true; }
+$('clearSaveBtn').addEventListener('click', openClearSave);
+$('clearSaveCancelBtn').addEventListener('click', closeClearSave);
+$('clearSaveConfirmBtn').addEventListener('click', () => { closeClearSave(); restartGame(); });
+$('clearSaveOverlay').addEventListener('click', e => { if (e.target === $('clearSaveOverlay')) closeClearSave(); });
 $('refBtn').addEventListener('click', openReference);
 $('refBtnFooter').addEventListener('click', openReference);
 $('refCloseBtn').addEventListener('click', closeReference);
 $('refOverlay').addEventListener('click', e => { if (e.target === $('refOverlay')) closeReference(); });
 $('refSearch').addEventListener('input', renderReference);
 $('refFilter').addEventListener('change', renderReference);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeReference(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeReference(); closeClearSave(); } });
 
 state = freshState();
 if (!loadGame()) state = freshState();

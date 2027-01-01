@@ -15,13 +15,13 @@ function cardLabel(card) { return rankLabel(card.rank) + card.suit; }
 const MODS = [
   // Dealer traps: these don't touch your hand at all. They rig the
   // dealer's draw, so you feel like you're cheating him.
-  { id: 'heavy', name: 'Heavy', tier: 'common', desc: 'The dealer hits on soft 17.',
+  { id: 'heavy', name: 'Soft 17', tier: 'common', desc: 'The dealer hits on soft 17.',
     applies: () => true,
     preview: () => 'Dealer hits soft 17' },
-  { id: 'feather', name: 'Feather', tier: 'common', desc: 'When the dealer\'s hand has a low card (2–6), he stands on 16 but hits on 17.',
+  { id: 'feather', name: 'Low Card', tier: 'common', desc: 'When the dealer\'s hand has a low card (2–6), he stands on 16 but hits on 17.',
     applies: () => true,
     preview: () => 'Dealer stands on 16, hits 17, with a low card' },
-  { id: 'double', name: 'Double', tier: 'epic', desc: 'The dealer draws 2 cards every time he hits.',
+  { id: 'double', name: 'Double Draw', tier: 'epic', desc: 'The dealer draws 2 cards every time he hits.',
     applies: () => true,
     preview: () => 'Dealer draws 2 per hit' },
   { id: 'null', name: 'Null', tier: 'rare', desc: 'The dealer\'s face cards count as 1 instead of 10, and he hits on 17 and 18. His total stays low, so he keeps drawing — right into the danger zone.',
